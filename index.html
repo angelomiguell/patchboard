@@ -8,7 +8,49 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script type="module">
+  /* ============================================================
+     FIREBASE AUTH GUARD — this page requires a signed-in Firebase
+     user. Actual sign in/up happens on login.html; this just checks
+     the session and either lets the app render or bounces back to
+     the login page. Fill in YOUR Firebase config below (same values
+     used in login.html — Firebase console > Project settings >
+     General > Your apps > SDK setup and configuration).
+     ============================================================ */
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged, signOut as fbSignOut } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+
+  const firebaseConfig = {
+  apiKey: "AIzaSyAhGFDA50RbUb9y3OXrGwQutQYbONbIj4Q",
+  authDomain: "patchboards.firebaseapp.com",
+  projectId: "patchboards",
+  storageBucket: "patchboards.firebasestorage.app",
+  messagingSenderId: "940441238438",
+  appId: "1:940441238438:web:fdd70906e21360c26fad67",
+  measurementId: "G-12LNH0WLY9"
+};
+  const fbApp = initializeApp(firebaseConfig);
+  const fbAuth = getAuth(fbApp);
+  window.__fbSignOut = () => fbSignOut(fbAuth);
+
+  onAuthStateChanged(fbAuth, (user) => {
+    if (!user) {
+      window.location.href = 'login.html';
+      return;
+    }
+    const patchboardUser = {
+      uid: user.uid,
+      email: user.email || null,
+      name: user.displayName || (user.email ? user.email.split('@')[0] : 'Trader'),
+      picture: user.photoURL || null
+    };
+    if (typeof window.__patchboardOnAuth === 'function') {
+      window.__patchboardOnAuth(patchboardUser);
+    } else {
+      window.__patchboardPendingUser = patchboardUser;
+    }
+  });
+</script>
 <style>
   :root{
     --ink:#0A0A0F;
@@ -177,6 +219,59 @@
   .stat .value{font-size:24px; font-weight:600;}
   .stat .sub{font-size:11px; color:var(--text-dimmer); margin-top:4px;}
   .pos{color:var(--green);} .neg{color:var(--red);}
+
+  /* ---------- performance analytics ---------- */
+  .perf-stats-grid{display:grid; grid-template-columns:repeat(6,1fr); gap:14px; margin:0 auto 14px auto; max-width:1180px;}
+  @media (max-width:1100px){.perf-stats-grid{grid-template-columns:repeat(3,1fr);}}
+  @media (max-width:640px){.perf-stats-grid{grid-template-columns:repeat(2,1fr);}}
+  .perf-stat{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px;}
+  .perf-stat .ps-top{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; gap:10px;}
+  .perf-stat .ps-label{font-size:12px; color:var(--text-dim); font-weight:600;}
+  .perf-stat .ps-icon{width:30px; height:30px; border-radius:50%; background:var(--panel-2); display:flex; align-items:center; justify-content:center; color:var(--brass); flex-shrink:0; font-weight:700; font-size:13px;}
+  .perf-stat .ps-value{font-size:22px; font-weight:700; font-family:'IBM Plex Mono',monospace;}
+  .perf-stat .ps-sub{font-size:11px; color:var(--text-dimmer); margin-top:5px;}
+  .ps-bar-track{width:100%; height:5px; border-radius:3px; overflow:hidden; display:flex; background:var(--panel-2); margin-top:10px;}
+  .ps-bar-win{background:var(--green); height:100%;}
+  .ps-bar-loss{background:var(--red); height:100%;}
+  .ps-split-row{display:flex; justify-content:space-between; font-size:11px; margin-top:6px; font-family:'IBM Plex Mono',monospace;}
+  .ps-ls-row{display:flex; justify-content:space-between; align-items:flex-start;}
+  .ps-ls-side{text-align:right; font-size:11px;}
+  .ps-ls-side div{margin-bottom:4px; font-family:'IBM Plex Mono',monospace;}
+  .ps-ls-side .lbl{color:var(--text-dimmer); font-family:'Inter',sans-serif; display:inline-block; width:14px;}
+
+  .perf-panels-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:0 auto 22px auto; max-width:1180px; align-items:stretch;}
+  @media (max-width:1100px){.perf-panels-grid{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:640px){.perf-panels-grid{grid-template-columns:1fr;}}
+  .perf-panel{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; display:flex; flex-direction:column;}
+  .perf-panel-title{font-size:12px; font-weight:600; color:var(--text-dim); margin-bottom:6px;}
+  .score-wrap{display:flex; flex-direction:column; align-items:center; flex:1; justify-content:space-between;}
+  .score-num{font-size:20px; font-weight:700; margin-top:4px;}
+  .score-track{width:100%; height:5px; background:var(--panel-2); border-radius:3px; margin-top:10px; overflow:hidden;}
+  .score-fill{height:100%; background:var(--brass); border-radius:3px; transition:width .3s;}
+  .drawdown-current{font-size:11px; color:var(--text-dimmer); margin-top:6px;}
+
+  /* calendar */
+  .cal-panel{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; margin:0 auto 22px auto; max-width:1180px;}
+  .cal-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;}
+  .cal-head-left{display:flex; align-items:center; gap:8px; font-weight:600; font-size:14px;}
+  .cal-head-left img{width:20px; height:20px; border-radius:5px;}
+  .cal-nav{display:flex; align-items:center; gap:10px; font-size:13px; font-weight:600;}
+  .cal-nav-btn{width:26px; height:26px; border-radius:6px; background:var(--panel-2); border:1px solid var(--line); color:var(--text-dim); display:flex; align-items:center; justify-content:center;}
+  .cal-nav-btn:hover{color:var(--text); border-color:var(--brass);}
+  .cal-scroll{overflow-x:auto;}
+  .cal-grid{display:grid; grid-template-columns:repeat(8,minmax(90px,1fr)); gap:6px; min-width:820px;}
+  .cal-dow{font-size:11px; color:var(--text-dim); text-align:left; padding:0 4px 6px 4px; font-weight:600;}
+  .cal-cell{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:8px; min-height:76px; position:relative; font-size:11px; color:var(--text-dimmer);}
+  .cal-cell.other-month{opacity:0.35;}
+  .cal-cell.today{border-color:var(--brass);}
+  .cal-cell.has-pnl-pos{background:var(--green-soft); border-color:rgba(34,197,94,0.35);}
+  .cal-cell.has-pnl-neg{background:var(--red-soft); border-color:rgba(239,83,80,0.35);}
+  .cal-daynum{font-size:11px; color:var(--text-dim); text-align:right;}
+  .cal-cell-pnl{margin-top:18px; text-align:center; font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:12px;}
+  .cal-cell-trades{text-align:center; font-size:9px; color:var(--text-dimmer); margin-top:2px;}
+  .cal-week-cell{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:76px;}
+  .cal-week-cell .wv{font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:13px;}
+  .cal-week-cell .wt{font-size:10px; color:var(--text-dimmer); margin-top:2px;}
 
   /* ---------- signal path (signature element) ---------- */
   .signal-panel{margin-bottom:22px; overflow:hidden; position:relative;}
@@ -396,6 +491,54 @@
   }
   @keyframes toastin{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
 
+  /* ---------- analytics dashboard (stat cards / score / charts / calendar) ---------- */
+  .analytics-stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin:18px auto 0 auto; justify-content:center; max-width:1180px;}
+  .astat{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; text-align:left;}
+  .astat .al{font-size:11px; font-weight:600; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px;}
+  .astat .aicon{width:28px; height:28px; border-radius:50%; background:var(--panel-2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--text-dim); flex-shrink:0;}
+  .astat .aicon svg{width:13px; height:13px;}
+  .astat .av{font-size:22px; font-weight:700; font-family:'IBM Plex Mono',monospace;}
+  .astat .asub{font-size:11px; color:var(--text-dimmer); margin-top:4px;}
+  .abar-row{display:flex; gap:2px; height:6px; border-radius:4px; overflow:hidden; margin-top:12px; background:var(--panel-2);}
+  .abar-seg-win{background:var(--green);}
+  .abar-seg-loss{background:var(--red);}
+  .abar-labels{display:flex; justify-content:space-between; font-size:10px; margin-top:6px; color:var(--text-dimmer);}
+
+  .analytics-charts-row{display:grid; grid-template-columns:0.85fr 1.15fr 1.15fr 0.85fr; gap:14px; margin:18px auto 0 auto; max-width:1180px; align-items:stretch;}
+  @media (max-width:1000px){.analytics-charts-row{grid-template-columns:1fr 1fr;}}
+  @media (max-width:620px){.analytics-charts-row{grid-template-columns:1fr;}}
+  .achart-panel{display:flex; flex-direction:column;}
+  .achart-panel .panel-title{justify-content:center;}
+  .achart-axes{width:100%; overflow-x:auto;}
+
+  .score-num-row{display:flex; align-items:baseline; justify-content:center; gap:4px; margin-top:6px;}
+  .score-num{font-size:26px; font-weight:800;}
+  .score-of{color:var(--text-dimmer); font-size:13px;}
+  .score-track{width:100%; height:6px; background:var(--panel-2); border-radius:4px; margin-top:10px; overflow:hidden;}
+  .score-fill{height:100%; background:var(--brass); border-radius:4px; transition:width .3s;}
+
+  .cal-panel{margin-top:18px;}
+  .cal-head{display:flex; align-items:center; justify-content:center; gap:20px; margin-bottom:18px; flex-wrap:wrap; position:relative;}
+  .cal-brand{display:flex; align-items:center; gap:8px; font-weight:600; font-size:14px; position:absolute; left:0;}
+  .cal-brand .mark{width:20px; height:20px; border-radius:5px; overflow:hidden; flex-shrink:0;}
+  .cal-brand .mark img{width:100%; height:100%; object-fit:cover;}
+  @media (max-width:640px){.cal-brand{position:static;}}
+  .cal-nav{display:flex; align-items:center; gap:12px;}
+  .cal-nav button{width:26px; height:26px; border-radius:6px; background:var(--panel-2); border:1px solid var(--line); color:var(--text-dim); display:flex; align-items:center; justify-content:center; font-size:13px;}
+  .cal-nav button:hover{color:var(--text); border-color:var(--brass);}
+  .cal-month{font-weight:600; font-size:14px; min-width:120px; text-align:center;}
+  .cal-grid{display:grid; grid-template-columns:repeat(7,minmax(90px,1fr)) 110px; gap:6px; min-width:820px;}
+  .cal-dow{font-size:11px; color:var(--text-dim); text-align:left; padding:4px 6px; font-weight:600;}
+  .cal-day{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:66px; position:relative;}
+  .cal-day.today{border-color:var(--brass); box-shadow:0 0 0 1px var(--brass);}
+  .cal-day.other{opacity:0.32;}
+  .cal-day .dnum{font-size:12px; color:var(--text-dim); text-align:right;}
+  .cal-day .dpnl{font-size:13px; font-weight:700; margin-top:16px;}
+  .cal-day .dtrades{font-size:10px; color:var(--text-dimmer); margin-top:2px;}
+  .cal-week{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;}
+  .cal-week .wv{font-size:13px; font-weight:700; font-family:'IBM Plex Mono',monospace;}
+  .cal-week .wt{font-size:10px; color:var(--text-dimmer);}
+
   ::-webkit-scrollbar{width:8px; height:8px;}
   ::-webkit-scrollbar-thumb{background:var(--line); border-radius:4px;}
   ::-webkit-scrollbar-track{background:transparent;}
@@ -417,12 +560,8 @@
 <div id="authGate">
   <div class="gate-card">
     <div class="gate-mark"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAT9ElEQVR42u1deZBc5XHv7u9798zsoV0hMEhCWgESkmWtAB/BGBNHlozKJoCtUCnHCCSXKTuppOwqJ8GxApWjSBkfsR0qFXSUSdkWwq4YX5LA2BjbHEEIEOLSgcQhIaS95ngz8977uvPHm92dXSlOUoHZHfl17V87VXP0r79fH193P9Tzl0AmUySISJkWplYyADIAMgAyyQDIAMgkAyADIJMMgAyATDIAMgAyyQDIAMgkAyADIJMMgAyATDIAMgAyyQDIAMgkAyADIJMMgFMIYlt/fd3u2hdjSKmTXxGR7AS81cpHiGM715FR0JR8cQVh2brgnfo9V0G93r5ERG2qfamU9Lx+/uD1EWkQzgBosfaL1vx3wKq1BhSZpK39sG4/7YdFu68fVq9LjACPal8gOwEtYh5rXj9cuS4RxDa3/XY7AaQkLFnzl+Hq9QkAxDECYmr4AiICIhkAb632nb7l8KEbYhEyBpCAOcuEWxZxluz5/fKhGxJANAYA4XQR3Ra2b/f1w6obEwFKEsDmvBfbHQw97bVftvuWy8rrDSCdFl63fSiISMKS3beMV66NBDCJT2Hswm3qe6f7CUAiCCv2guW8cm3ColkQ9YRoPw17bI8sB0QA2zUVmJYAkJJq2epbxqtuSBiU8Og4LTZ0LwK2i8D60DPyzG9AW+17DvR01H5YslLbN6J5Yp1HWEij46gjL8rjO+NX9lLCYNsZAG8e71fLdt9yXrnWCChmaB4lZxHHV/Ui/Pye6JlfI0foeKJQpI0TAj3NbL9s9/XzqrWJgOKUeXCM88nL6ddeiH9xV/LGq+IEyvJBuI3LQNMLgEbMs1xWrTUCOs11R3XPROj5+OQv4oe+y5yQnwdmOKXhIwLSqE+WJs8BAAIs0w0wPW2Yp2L3LR+zfUA1qikRAGXZ9NA98eM/BccB5QKflAxjuveCOYogqokIAoFSgAJshBkBQWu0XVQWiEwf1tLTg3lKqfaNgDY8musigIigch345T3xrh3gBwAwWgKS8WRYkSQxhMOgLWfWudbcBc6c81TvLM51KtESV6V4PD56OH7p+frhfWZkCLVNrg8iIMz4Ow4AkVTHmYdMU8yTmrHjwK++b564D70AWGASgxABGykOWZ297mWrg99bafUtpUJXml8iAzEIARMQg8SxOfpS9YkHq7/8UfjC02jb6PjAZooznqncF3Sy120QC4GIICrHlV9uk933oxuwSRqhEI5CoBSHZWVZHSvWFK78OJ49jxkkrkGcYJqajWX7AijCBGDb6NgYVsNf/aiy9Ru1I4cl3wlTV8pGxKkDII33+5bLyrUGQI0zD4AIo9K2Aw9+xzx5H7o5FpEJpo9AJMUB/8KLetbdTAuXm3qMtaogAv3W8pwIMLPWmPNpcKCy5baB+7ahHwCqKcEAERV1nzElzINhOVh6Ka/4RCyiDCOOKk5EEC3Lwge3mSfvA89PmWdcq4hAIKWRrtWf6Prcl3nmHFMuISdACvB/Ko4iAhGgQLXOju9futLu6KnsehAAiFTrA6SpAQBJSVjML75YrropLFUVCDV4HxvMYznw87uTJ3eSn2tofwwARACQSmnGxz+bv/HzHBmIatRQ/Vi+xsAsAAgIwCKCafSJjXdBQEREZlOP7Hdc5J9xbvnhnYACRKc/AAgIUd3unRXc9E8jx4ZIGJEwLesLjGp/W7x7JwU5EW680qR9rlRm3viX3nU3mWJJSaq1UZDYCCJ4Ocq5pB1QGrWrXAd9B5QjSYIiSGoMbkTksG4tXOz2nln61U/QslsPQKujIEI0cb17/c0V0VgNyfVH86lm279f5XLCDNhECqnth+Xe9V9wrlnLI0OESoAa3C0iApQrUL2WPP+f5T2PmJf3R+UikHL9PM3us5Zc6py/lC2UUth8WlBpHip7H7h6xquHTnz367rQKaalcVFrASCVlIY7Lv+IvviD4QM/Q9cdy7YAUu1vNbt3Qi5nhGkSdwNIONJz41/716xNRopECkSNc462ybGSX/9k+Adbqvv3cK0KRCmlhMJgDLr/Eizqz119g77oCqpFENXHCIcU8Ug1d92nq889Eu7drbyctDA2bR0FIQCyIdvr/uztYYLh4cOoVIOVBdBx8MFt8e4dFOTHA55m5gnLM2+82b12vSmWFBIgNmJWNuz6VA+Hv/lXJ+76Un3wDXI89AK0HbRstGy0XXQ9JIpfOxD+4t742BFr0bt04EmSNHwPpm/ieWfPL//8XiA8PX0AEUk43PH+q7wr14QvHYqGhkERiqCweD49/hPz2L3gBwzcUHyz1w0r3etu9q+5UVLtw6j2jQEvoOETx//+ptKjD1C+W1l2muI2ovuxPwC0XbSs+rOP1J57yl74bqezAxLT8C6EEtX0Oefya4drz+/GNE9uCQCt8/vMTLbvXnG1YZE4Hr1cYbBcevWF+JEfs+uniprIPCKVkZ4bPx9cc0NSKmGzeRrDfgCl4wN/98nqvt26szst+/yWbwAGdOdMfvHRgTs2jLx2VGwU4LGPShLOrVhjWQ5I6yioVQAgcVSzZy+AvrdDPRpr6RFEAoFHtwMzkJ7Q5TAa88xYf7Nz7XoYKarmMN8YcH17+I3jt6wvvbSXgoIkyf/qmyQGgy5+/telH31n5MiA0iqdJEBUUKupBUucviVcq7UsJG0VAIQYRc7b342+T0mCjYZOQctRRw8kR/aBbU9stEp5P+xd94XCH67H4SKgQhlthTMGPN8uHj92y7rw4DMq1zFZ+0hACkQAEUmNFqOBERhQRFgpfOpn5b17qm8MKK0bGJhEPFsvvRTiOraq/aJVAIiAsuzz+8kIApJloQCygNLm8B5IapP7TVCkWpp5w+e9a9dGxSJSE/WkvF88ceSWdaWX9qpCJ0zSvkKOq1IZ0UgY17k8DDhxkkmELMeceJmOPD986GUOy0jUwNxArm8RKqtlhYlWhaFsyPPtWWepOEZA7bkkAIhgIj52GIgmVAFISWW469pPeh9bZ4aKRDSJeah4/Nit68KDz1iFbkmSZreBSieVIffsed1r/lTNPV8q5cr99xQf+D66ATTPLSEyML36nMxdVjr0SseihZwkgAQJ46w52i8YTt9WTgsAECUxOl+QQrewEQCdC1ApQaR6lYtDhArGrkgQwcR295nB6uuTSn0S76Prq+Lx129dXzu4V+dnnKx9Ux7y5y/s+Zs7aeZZUq0DOZ1LL8YgP/yDLRTkYSzJEkBEeOMVxVw6diI4p6xygRiDJpZcHn2fS8OoNL71B6FlFMRo2agdEAEjVhCowBcWZJZJfQ+AEMc44wzlF3Rixl9iI15ApROv37q+cuAZyneKmcA8qLQpDbvzLpi5YTMWZsnQCMQxVItSijs+fIPu7pE4bvogAVJQq1AccSLh0deRSEBARGmFtiUieFr5gDS+IUoPP1m22zODDQAhKjAITTdTItpKBl4z1WFRNhgDIpAk6AZYPP76revKB55VuS5JzEnaH3HnXdizYZPJ9Uo1BG0BIihik5Cfszp62Uxy1MhJzMyKqDYwCLFJHS8LiIggCEALQGgRAIJkkhjiGNMb84SDWTPJ0qIddAMav4oBEEGtzeCJyvc2UV5LkBfbMzM6ZPDoiS+urRx8Vuc74FS2781f0rPhTszPpGoF9WiFjgUslYRlMzhASk8KC1C7qBQoSKrVpFJCIkDEqCZJ3LIMqSU+QASJOKyYSokKvQBGjLGDXG7mjOLAsNU7m46+BDYaGc+Y0MuP/PDfJSz5K65WXkfy8gvHv/2N+tGDOugAY5opC7U2xRFv3pIZG/4N891Uq4iecKFv+Xbpro3J0DHKFXi8yIPIBvwuYztgIjZSD8OgIy+ksDhoKuUJRdbTIApCpTgsxW8csmYvgLpBIjHcMXdOpVKDs8+XZx46KfUX8dzh++4ZefBetFypFMXWyitAMqFBGpUypQFv/tIZG+6EXDdWq6LHrtUAGKgzX/zOHUP/8S0VFLg5z0BAI3TGuaJtSCIBiKt1EABL14++wrUQ/TwYA6cNBQGimNi8+DQoYBBBYGble11zZ/PZC7HnbRyflAqIYK4DLIfZQK6AlgsT3fVozLO4p2H7TdoHAWHoylW2fnNgy20QpJeaE99cOTB3CbNBJACRej0NjOv7n2KTYKvygNYlYqTt+MmHTT0y2mIEIUySxO/tLly4lJd8ACQ+RRmSDYhgOo00USOotSkNevMW9nxxE+R7sVYBTZgWdkTECHTmK1vvGNz8Zcp1iDADjxdZiSSq4jkLzVl9Etca9VhmIAvCWn3PY6RtBEaQFsDQKgCY0fHCg8/xvj3kOI2qAyInJjerp7Dqj+G8S6E8hOqUzDv5P6gVF0+4fYtmbNgs+R6sVkA18b4IduUrW785tPE2CgqjvqCJfZiJbLx4hYChsZcI0NXx/t21Q8+S47ZsAK2Ft6CkTL0W7ribNDXdc4GYpDB3Vs+nbqULLjHFASACUv/d3TqSQiIeesO7oL9nwxbMz4RqKJrGDxoLduYrW782tOlLlOtKJygnVaWkFup3XpmcvQDi6ljNB12PNFYeuMfEUSuLxC28ExZRlh0fes5d8k44cy7GEaZ9KAhiEqe7K7hkBVTKtf17MIqV5ZBSChUhIRKhIlIoINUKxGHnFdd0ffYr4ndQrYqasEn71JGvbPvnwc1fwVyn4KRmlrQDtez2r+B3X8VRrVFiQkBOgvMX4vFXhu78R7Gclg1CtfpSHlFxPeSjBwuXXyUGYJRiEZHjmBzXu3Slt2ApDx03x17msMRxnZNY4kiiKtYqQMq/YHnP+pv9j34GDGFSB9VkqgaoK1/e9rXBTV9RfpfgZNtHJKmWvWVXwOUfi+MotX0EAGGyrI5FF5b+9W+rB/aSF7SMf1rdmEUCoCgpDc74oz/LX/85HiqCVs1HREQoyDPHZt/T8dOPxYeej6slQbKDgp69wL7wErtvMVgOV8oExONMJsJAHbnK3V8f2Hy79rsEhIEnaR/Csu7/A7h8TRJFMHrvRoBSrXoLF+YG9x/7h89AUGjl+HGrAWhUFxGhWun589u9FR/hwRHUepK7FiR0A2UBGGA2gohEokBigWoFhUedxFg/hKiOfPHurw9vuh1ynSgnMQ8S1kb0sg/B+z6a1OsEMnb6kFksPWPOrOHbPh0PHQerpcM2U9QZh4hKVx+9zz1zvlq0WMI6NtfrEREB4jrXahxHYBKIY4jqUKtjEiPRxJkZI0qrXDDy7a+OfOurlOsSOGkCAElqJWvZSnnvdRDVG2XwtDYlwkBBVyHa+uXw0AtNPTKnNwBpxR+58pud2u9wl1wsBiAxE/IARCRCJEBszFwQTRoWAzaSKyiuj9xxy9D3NlGh8xQxD5LUylb/KrlsjYnq6X8ap0dEUJGjaOemyp6HdZBvfaf01AEAgqSAMHxkB5445iy+yHR1SMzABsd1dKo/ARAWEXA8zPvw3K4TX/qL4m+2q45uZDN5TxyR1Mr2spV42XVxVCUQHIs6RRAVKOCdG6O9D5NfwKkY2ZjS7uj08wGlXLTeNrfw0U95710NgS91hqieGmPanSJpzyKIIIK2yLFFAb+6P/zxXcXtW6N6rIL8KdSX2v6ylfjeNSYuC2LTdhUG0oggOzeaFx8HPz9VUwJTDQAAAhAqiWsSRU7fhbnLPmwtv1yfebY4bho1oQCn1k+ABqQ4GL24p/bQD8PH7o+HT1CQF1IieNKVcqr9FfC+65KoisKQtl9LOu2ngAC2b4T9u8TNpdoXnILhsWkBAAqkhXiuhRLVdaHTmjPfmnuBe8Zs09WrnEBYoDxoThyJXt4XHX4xfv01iSP0ArI0sOH0eDQ1sxAAVyu6fxVctiZJqsQso41eyAKkhAB2bMR9u8Ad70L8HQVgcrBIKEnCUQ3SzRCIiIQgzCwiSIS2g7YDgCBjU5LNrpuADUV16+LV8p6rkrgqItR01ZPavuzYyPt2kZcDY6Z2RmwKuqN/q2NmMQBI5AWps2wE9AhpK6hIGvxw0/lpVj5JHKLS1gc+YRZfKvUKAgLi+N0MKSHAHZto/xPg5sCY6fCjp+GuCAGeVLs/VUV0YrQDzBgWqXc2vv9P4rPOw1opTRdwrEJKCglgx0bavxu8PCTxNPm17b66mABEaiFqB/tX4CWr2clDrTShsVCElVIIsH0jH9jFbk6SmKfN2qG2BgCxXhWlrXn9uOz3kzmLqFbHKJykfSGlQeSnm8z+XRDkJrVTZAD8P/xXHKvzlsM7VkDvXEGkMBSUCaV8ESGlkGH7Ft63C72AjZluG7eojQFIIlr4rvichSaqSlyFSTeIY7a/fVN8YBf4ubQTXRAEsxPwZmUR9bqKqo2JjYn7tFLb5+1bzMEnwQ14NFWW7AS8uefAgDq5o0VIaWDevjk58Dg6PjGTAMp0XPh3GjzCRCZpH0hpYNmxRQ7uJicANjKNlwrpttc+Nq2FEAFSBMw7NvOBJ8TxUVgQZBovdWr3E4AgNJ7rKqVAZMdm2f+EeEFaq5jmC7VOl6copV5XWHZulgNPgOsJm7bYqXsaUBADMJCtQHjH5uTgEzDa1tCa/vKMgkBIKxTZsYkP7AYnaK+t6m0OgLCQVpLy/i60PWi3FZZtTUHpPJGBnZvMS0+BF0gbPlGgjU8AIylh2rHZ7N8ljsfC0oar1afTjdj/8ZsLoAo6ZGSALGXac3VxS3dFvOn8g8CmNACW4nbeYN/eYSgqJW3+/IB2j4LaW/uQPU84AyADIJMMgAyATDIAMgAyyQDIAMgkAyADIJMMgAyATDIAMgAyyQDIAMgkAyADIJMMgAyATDIAMgAyeUtEE2UYtFrGmskQ8b8AzZ1RF9+T2NYAAAAASUVORK5CYII=" alt="Patchboard logo"></div>
-    <h2>Welcome to Patchboard</h2>
-    <p>Sign in with Google to open your dashboard. Everything stays saved right in this browser, tied to your account — nothing is sent to a server.</p>
-    <div id="googleBtnContainer"></div>
-    <div class="gate-divider">or</div>
-    <button class="btn" style="width:100%; justify-content:center;" onclick="continuePreview()">Continue without Google</button>
-    <div class="gate-note" id="gateNote" style="display:none;"></div>
+    <h2>Loading Patchboard…</h2>
+    <p style="margin-bottom:0;">Checking your session…</p>
   </div>
 </div>
 
@@ -511,6 +650,51 @@
       <div class="panel" style="margin-top:18px;">
         <div class="panel-title"><h3>Channel PnL</h3></div>
         <div id="pnlBars"></div>
+      </div>
+
+      <div class="page-head" style="margin-top:30px;">
+        <div>
+          <div class="eyebrow">Analytics</div>
+          <h1 class="display" style="font-size:20px;">Performance</h1>
+          <p>Every stat below is computed live from your ledger, across every account combined.</p>
+        </div>
+      </div>
+
+      <div class="analytics-stats" id="analyticsStats"></div>
+
+      <div class="analytics-charts-row">
+        <div class="panel achart-panel">
+          <div class="panel-title"><h3>Patchboard Score</h3></div>
+          <div id="scoreRadarWrap" style="display:flex; justify-content:center;"></div>
+          <div class="score-num-row"><span class="score-num" id="scoreNum">0</span><span class="score-of">/ 100</span></div>
+          <div class="score-track"><div class="score-fill" id="scoreFill" style="width:0%"></div></div>
+        </div>
+        <div class="panel achart-panel">
+          <div class="panel-title"><h3>Daily Cumulative PnL</h3></div>
+          <div class="achart-axes" id="dailyCumWrap"></div>
+        </div>
+        <div class="panel achart-panel">
+          <div class="panel-title"><h3>Drawdown</h3></div>
+          <div class="achart-axes" id="drawdownWrap"></div>
+        </div>
+        <div class="panel achart-panel">
+          <div class="panel-title"><h3>Recent PnL</h3></div>
+          <div class="achart-axes" id="recentPnlWrap"></div>
+        </div>
+      </div>
+
+      <div class="panel cal-panel">
+        <div class="cal-head">
+          <div class="cal-brand"><span class="mark"><img src="data:image/png;base64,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" alt=""></span>Patchboard Calendar</div>
+          <div class="cal-nav">
+            <button onclick="calPrev()" aria-label="Previous month">&lt;</button>
+            <div class="cal-month" id="calMonthLabel">August 2026</div>
+            <button onclick="calNext()" aria-label="Next month">&gt;</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
       </div>
     </section>
 
@@ -770,42 +954,19 @@
 
 <script>
 /* ============================================================
-   AUTH — Google Sign-In gate, session kept in localStorage.
-   This is a client-only identity gate, not a security boundary —
-   there's no server to verify against. It's here to separate
-   people's local data, not to protect it from a determined user
-   of the same browser.
+   AUTH — Firebase Authentication (Google provider + email/password
+   for guest username/password accounts). The actual sign-in/sign-up
+   UI lives on login.html; this file just consumes whatever session
+   Firebase already established (see the module script in <head>,
+   which redirects here to login.html if nobody is signed in).
    ============================================================ */
-const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'; // <-- replace with your own OAuth Client ID
-
 let currentUser = null;
 
-function parseJwt(token){
-  const base64 = token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
-  const json = decodeURIComponent(atob(base64).split('').map(c=>'%'+('00'+c.charCodeAt(0).toString(16)).slice(-2)).join(''));
-  return JSON.parse(json);
-}
-
-function handleGoogleCredential(response){
-  try{
-    const payload = parseJwt(response.credential);
-    currentUser = {email:payload.email, name:payload.name || payload.email, picture:payload.picture || null, preview:false};
-    localStorage.setItem('pb-user', JSON.stringify(currentUser));
-    enterApp();
-  }catch(e){
-    console.error(e);
-    toastRaw('Could not read the Google response — try again');
-  }
-}
-function continuePreview(){
-  currentUser = {email:'guest', name:'Guest', picture:null, preview:true};
-  localStorage.setItem('pb-user', JSON.stringify(currentUser));
-  enterApp();
-}
 function signOut(){
-  if(!confirm(`Sign out${currentUser && !currentUser.preview ? ' of '+currentUser.email : ''}? Your data stays saved locally and will be here when you sign back in.`)) return;
-  localStorage.removeItem('pb-user');
-  location.reload();
+  const label = currentUser ? (currentUser.name || currentUser.email) : '';
+  if(!confirm(`Sign out${label ? ' of '+label : ''}? Your data stays saved and will be here when you sign back in.`)) return;
+  if(window.__fbSignOut){ window.__fbSignOut().catch(()=>{}); }
+  window.location.href = 'login.html';
 }
 function toastRaw(msg){
   // fallback toast usable before the main toast() function/DOM exists
@@ -821,34 +982,24 @@ function updateUserChrome(){
     av.style.backgroundImage = 'none';
     av.textContent = (currentUser.name||currentUser.email||'?').trim().charAt(0).toUpperCase();
   }
-  av.title = currentUser.preview ? 'Preview mode — click to sign out' : `${currentUser.name} · click to sign out`;
+  av.title = `${currentUser.name} · click to sign out`;
 }
 function enterApp(){
   document.getElementById('authGate').style.display = 'none';
   updateUserChrome();
   loadState();
 }
-function initAuthGate(){
-  const saved = localStorage.getItem('pb-user');
-  if(saved){
-    try{ currentUser = JSON.parse(saved); enterApp(); return; }catch(e){ /* fall through to gate */ }
-  }
-  const note = document.getElementById('gateNote');
-  const configured = GOOGLE_CLIENT_ID && !GOOGLE_CLIENT_ID.startsWith('YOUR_');
-  if(!configured){
-    note.style.display = 'block';
-    note.innerHTML = 'Google sign-in isn\'t configured on this deployment yet — set <code>GOOGLE_CLIENT_ID</code> near the top of the script to your own OAuth Client ID from Google Cloud Console. Use "Continue without Google" for now.';
-    return;
-  }
-  try{
-    google.accounts.id.initialize({client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential});
-    google.accounts.id.renderButton(document.getElementById('googleBtnContainer'), {theme:'filled_black', size:'large', shape:'pill', width:280});
-  }catch(e){
-    console.error(e);
-    note.style.display = 'block';
-    note.textContent = "Google's sign-in script didn't load (blocked or offline) — use \"Continue without Google\" for now.";
-  }
+// Called by the Firebase module script in <head> once it knows who's
+// signed in. Handles both orderings: Firebase may resolve before or
+// after this script runs.
+window.__patchboardOnAuth = function(fbUser){
+  currentUser = {uid:fbUser.uid, email:fbUser.email, name:fbUser.name, picture:fbUser.picture};
+  enterApp();
+};
+if(window.__patchboardPendingUser){
+  window.__patchboardOnAuth(window.__patchboardPendingUser);
 }
+
 
 /* ============================================================
    STORAGE — works both inside a Claude artifact (window.storage)
@@ -858,7 +1009,7 @@ function initAuthGate(){
    ============================================================ */
 const hasClaudeStorage = (typeof window !== 'undefined') && !!window.storage && typeof window.storage.get === 'function';
 let memAccounts = null, memTrades = null;
-function userKey(){ return (currentUser && currentUser.email) ? currentUser.email : 'guest'; }
+function userKey(){ return (currentUser && currentUser.uid) ? currentUser.uid : ((currentUser && currentUser.email) ? currentUser.email : 'guest'); }
 
 async function storageGet(key){
   if(hasClaudeStorage){
@@ -994,6 +1145,11 @@ function renderDashboard(){
   renderSignalPath();
   renderPnlBars();
   renderEquityCurve();
+  renderAnalyticsStats();
+  renderDailyCumulativePnl();
+  renderDrawdown();
+  renderRecentPnl();
+  renderCalendar();
 }
 
 function isToday(ts){
@@ -1132,6 +1288,302 @@ function renderPnlBars(){
       <div class="mono" style="width:100px; text-align:right; font-size:12px;" class="${isPos?'pos':'neg'}"><span class="${isPos?'pos':'neg'}">${fmtMoney(p.pnl)}</span></div>
     </div>`;
   }).join('');
+}
+
+/* ============================================================
+   ANALYTICS DASHBOARD — stat cards, score radar, charts, calendar
+   All computed live from `trades` across every account combined.
+   ============================================================ */
+function closedTradesAll(){ return trades.filter(t=>t.status==='closed' && typeof t.pnl==='number'); }
+
+function computeAnalytics(){
+  const closed = closedTradesAll();
+  const wins = closed.filter(t=>t.pnl>0);
+  const losses = closed.filter(t=>t.pnl<0);
+  const grossProfit = wins.reduce((s,t)=>s+t.pnl,0);
+  const grossLoss = Math.abs(losses.reduce((s,t)=>s+t.pnl,0));
+  const pnl = closed.reduce((s,t)=>s+t.pnl,0);
+  const winRate = closed.length ? (wins.length/closed.length*100) : 0;
+  const profitFactor = grossLoss>0 ? (grossProfit/grossLoss) : (grossProfit>0 ? Infinity : 0);
+  const avgWin = wins.length ? grossProfit/wins.length : 0;
+  const avgLoss = losses.length ? grossLoss/losses.length : 0;
+
+  // day win %
+  const byDay = {};
+  closed.forEach(t=>{
+    const d = new Date(t.closedAt);
+    const key = d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+    byDay[key] = (byDay[key]||0) + t.pnl;
+  });
+  const dayKeys = Object.keys(byDay);
+  const dayWins = dayKeys.filter(k=>byDay[k]>0).length;
+  const dayLosses = dayKeys.filter(k=>byDay[k]<0).length;
+  const dayWinPct = dayKeys.length ? (dayWins/dayKeys.length*100) : 0;
+
+  // long vs short
+  const longTrades = closed.filter(t=>t.side==='buy');
+  const shortTrades = closed.filter(t=>t.side==='sell');
+  const longPnl = longTrades.reduce((s,t)=>s+t.pnl,0);
+  const shortPnl = shortTrades.reduce((s,t)=>s+t.pnl,0);
+
+  return {closed, wins, losses, grossProfit, grossLoss, pnl, winRate, profitFactor, avgWin, avgLoss,
+    dayWins, dayLosses, dayWinPct, longTrades, shortTrades, longPnl, shortPnl};
+}
+
+function renderAnalyticsStats(){
+  const el = document.getElementById('analyticsStats');
+  if(!el) return;
+  const a = computeAnalytics();
+  const pfDisplay = a.profitFactor===Infinity ? '∞' : a.profitFactor.toFixed(2);
+  const winPct = a.closed.length ? Math.min(100, Math.round((a.wins.length/a.closed.length)*100)) : 0;
+
+  el.innerHTML = `
+    <div class="astat">
+      <div class="al"><span>PNL</span><span class="aicon">$</span></div>
+      <div class="av ${a.pnl>=0?'pos':'neg'}">${a.pnl>=0?'+':''}${fmtMoney(a.pnl)}</div>
+      <div class="asub">${trades.length} trade${trades.length!==1?'s':''}</div>
+    </div>
+    <div class="astat">
+      <div class="al"><span>Profit Factor</span><span class="aicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg></span></div>
+      <div class="av">${a.closed.length ? pfDisplay : '0.00'}</div>
+      <div class="asub">${a.closed.length ? (a.grossLoss>0?'':'no losses yet') : 'No data'}</div>
+    </div>
+    <div class="astat">
+      <div class="al"><span>Win Rate</span></div>
+      <div class="av">${a.winRate.toFixed(1)}%</div>
+      <div class="asub">${a.wins.length}W - ${a.losses.length}L</div>
+    </div>
+    <div class="astat">
+      <div class="al"><span>Day Win %</span></div>
+      <div class="av">${a.dayWinPct.toFixed(1)}%</div>
+      <div class="abar-row"><div class="abar-seg-win" style="width:${a.dayWins+a.dayLosses?a.dayWins/(a.dayWins+a.dayLosses)*100:0}%"></div><div class="abar-seg-loss" style="width:${a.dayWins+a.dayLosses?a.dayLosses/(a.dayWins+a.dayLosses)*100:0}%"></div></div>
+      <div class="abar-labels"><span>${a.dayWins} win</span><span>${a.dayLosses} loss</span></div>
+    </div>
+    <div class="astat">
+      <div class="al"><span>Avg Win/Loss</span></div>
+      <div class="av ${a.closed.length && a.pnl>=0 ? 'pos':(a.closed.length && a.pnl<0 ? 'neg':'')}">${fmtMoney(a.closed.length ? a.pnl/a.closed.length : 0)}</div>
+      <div class="asub">Per trade</div>
+      <div class="abar-row"><div class="abar-seg-win" style="width:${(a.avgWin+a.avgLoss)?a.avgWin/(a.avgWin+a.avgLoss)*100:0}%"></div><div class="abar-seg-loss" style="width:${(a.avgWin+a.avgLoss)?a.avgLoss/(a.avgWin+a.avgLoss)*100:0}%"></div></div>
+      <div class="abar-labels"><span class="pos">${fmtMoney(a.avgWin)}</span><span class="neg">-${fmtMoney(a.avgLoss)}</span></div>
+    </div>
+    <div class="astat">
+      <div class="al"><span>Long vs Short</span></div>
+      <div class="av ${(a.longPnl+a.shortPnl)>=0?'pos':'neg'}">${(a.longPnl+a.shortPnl)>=0?'+':''}${fmtMoney(a.longPnl+a.shortPnl)}</div>
+      <div class="asub">Total PnL</div>
+      <div class="abar-labels" style="margin-top:10px;">
+        <span>L <span class="${a.longPnl>=0?'pos':'neg'}">${a.longPnl>=0?'+':''}${fmtMoney(a.longPnl)}</span></span>
+        <span>S <span class="${a.shortPnl>=0?'pos':'neg'}">${a.shortPnl>=0?'+':''}${fmtMoney(a.shortPnl)}</span></span>
+      </div>
+    </div>`;
+
+  renderScoreRadar(a);
+}
+
+function trianglePt(cx,cy,angleDeg,r){
+  const rad = angleDeg*Math.PI/180;
+  return [cx+r*Math.cos(rad), cy+r*Math.sin(rad)];
+}
+function renderScoreRadar(a){
+  const winScore = a.winRate;
+  const pfScore = a.profitFactor===Infinity ? 100 : Math.min((a.profitFactor/3)*100, 100);
+  const wlScore = a.avgLoss>0 ? Math.min((a.avgWin/a.avgLoss/2)*100, 100) : (a.avgWin>0 ? 100 : 0);
+  const overall = a.closed.length ? Math.round((winScore+pfScore+wlScore)/3) : 0;
+
+  const cx=110, cy=104, R=72;
+  const angTop=-90, angBR=30, angBL=150;
+  const outer = [trianglePt(cx,cy,angTop,R), trianglePt(cx,cy,angBR,R), trianglePt(cx,cy,angBL,R)];
+  const guide = [trianglePt(cx,cy,angTop,R*0.55), trianglePt(cx,cy,angBR,R*0.55), trianglePt(cx,cy,angBL,R*0.55)];
+  const inner = [trianglePt(cx,cy,angTop,R*(winScore/100)), trianglePt(cx,cy,angBR,R*(pfScore/100)), trianglePt(cx,cy,angBL,R*(wlScore/100))];
+  const poly = pts => pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const labelTop = trianglePt(cx,cy,angTop,R+20);
+  const labelBR = trianglePt(cx,cy,angBR,R+16);
+  const labelBL = trianglePt(cx,cy,angBL,R+16);
+
+  const svg = `<svg viewBox="0 0 220 200" width="220" height="200">
+    <polygon points="${poly(outer)}" fill="none" stroke="var(--line)" stroke-width="1.5"></polygon>
+    <polygon points="${poly(guide)}" fill="none" stroke="var(--line)" stroke-width="1" opacity="0.6"></polygon>
+    <line x1="${cx}" y1="${cy}" x2="${outer[0][0].toFixed(1)}" y2="${outer[0][1].toFixed(1)}" stroke="var(--line)" stroke-width="1"></line>
+    <line x1="${cx}" y1="${cy}" x2="${outer[1][0].toFixed(1)}" y2="${outer[1][1].toFixed(1)}" stroke="var(--line)" stroke-width="1"></line>
+    <line x1="${cx}" y1="${cy}" x2="${outer[2][0].toFixed(1)}" y2="${outer[2][1].toFixed(1)}" stroke="var(--line)" stroke-width="1"></line>
+    <polygon points="${poly(inner)}" fill="var(--brass-soft)" stroke="var(--brass)" stroke-width="2"></polygon>
+    <text x="${labelTop[0].toFixed(1)}" y="${labelTop[1].toFixed(1)}" text-anchor="middle" class="node-label" font-size="11">Win %</text>
+    <text x="${labelBR[0].toFixed(1)}" y="${labelBR[1].toFixed(1)}" text-anchor="start" class="node-label" font-size="11">Profit Factor</text>
+    <text x="${labelBL[0].toFixed(1)}" y="${labelBL[1].toFixed(1)}" text-anchor="end" class="node-label" font-size="11">Win/Loss</text>
+  </svg>`;
+  document.getElementById('scoreRadarWrap').innerHTML = svg;
+  document.getElementById('scoreNum').textContent = overall;
+  document.getElementById('scoreFill').style.width = overall+'%';
+}
+
+function niceTicks(min,max,count){
+  if(min===max){ min=0; max=Math.max(4,max); }
+  const step = (max-min)/(count-1);
+  const ticks=[];
+  for(let i=0;i<count;i++) ticks.push(min+step*i);
+  return ticks;
+}
+function fmtDateShort(d){ return d.toLocaleDateString(undefined,{month:'short',day:'numeric'}); }
+
+/* Generic small line chart with a left y-axis and bottom x-axis, matching the
+   analytics panel style. `points` is [{date:Date, value:Number}, ...] already
+   sorted ascending. Falls back to a flat zero baseline when there's no data. */
+function drawAxisLineChart(elId, points, opts){
+  opts = opts || {};
+  const el = document.getElementById(elId);
+  if(!el) return;
+  const w=460, h=200, padL=44, padR=16, padT=14, padB=26;
+  let pts = points;
+  if(!pts || pts.length===0){
+    const today = new Date();
+    const yesterday = new Date(today.getTime()-86400000);
+    pts = [{date:yesterday, value:0},{date:today, value:0}];
+  }
+  let min = Math.min(0, ...pts.map(p=>p.value));
+  let max = Math.max(opts.minMax||4, ...pts.map(p=>p.value));
+  if(max===min) max = min+4;
+  const ticks = niceTicks(Math.min(0,min), max, 5);
+  const x = i => padL + (pts.length<=1 ? 0 : i*(w-padL-padR)/(pts.length-1));
+  const y = v => (h-padB) - ((v-ticks[0])/(ticks[ticks.length-1]-ticks[0]))*(h-padB-padT);
+  const linePts = pts.map((p,i)=>[x(i), y(p.value)]);
+  const line = linePts.map((p,i)=>(i===0?'M':'L')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const zeroY = y(0);
+  const finalVal = pts[pts.length-1].value;
+  const color = opts.forceColor || (finalVal>=0 ? 'var(--green)' : 'var(--red)');
+  const areaFill = opts.forceColor ? (opts.forceColor==='var(--red)'?'var(--red-soft)':'var(--green-soft)') : (finalVal>=0?'var(--green-soft)':'var(--red-soft)');
+  const area = pts.length>1 ? line + ` L ${linePts[linePts.length-1][0].toFixed(1)} ${zeroY.toFixed(1)} L ${linePts[0][0].toFixed(1)} ${zeroY.toFixed(1)} Z` : '';
+
+  let gridSvg = ticks.map(t=>{
+    const ty = y(t);
+    return `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${w-padR}" y2="${ty.toFixed(1)}" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4"></line>
+      <text x="${padL-8}" y="${(ty+3).toFixed(1)}" text-anchor="end" class="node-sub" font-size="10">${t.toFixed(2)}</text>`;
+  }).join('');
+
+  const labelCount = Math.min(pts.length, opts.xLabels || 2);
+  let xLabelsSvg = '';
+  if(pts.length>1){
+    for(let i=0;i<labelCount;i++){
+      const idx = Math.round(i*(pts.length-1)/(labelCount-1));
+      xLabelsSvg += `<text x="${x(idx).toFixed(1)}" y="${h-8}" text-anchor="${idx===0?'start':(idx===pts.length-1?'end':'middle')}" class="node-sub" font-size="10">${fmtDateShort(pts[idx].date)}</text>`;
+    }
+  }
+
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" style="height:${h}px; min-width:320px;">
+    ${gridSvg}
+    ${area?`<path d="${area}" fill="${areaFill}" stroke="none"></path>`:''}
+    <path d="${line}" fill="none" stroke="${color}" stroke-width="2"></path>
+    ${xLabelsSvg}
+  </svg>`;
+  return {min:ticks[0], max:ticks[ticks.length-1], current: finalVal};
+}
+
+function dailyCumulativeSeries(){
+  const closed = closedTradesAll().filter(t=>t.closedAt).sort((a,b)=>a.closedAt-b.closedAt);
+  if(closed.length===0) return [];
+  const byDay = {};
+  closed.forEach(t=>{
+    const d = new Date(t.closedAt); d.setHours(0,0,0,0);
+    const key = d.getTime();
+    byDay[key] = (byDay[key]||0) + t.pnl;
+  });
+  const dayKeys = Object.keys(byDay).map(Number).sort((a,b)=>a-b);
+  let cum = 0;
+  return dayKeys.map(k=>{ cum += byDay[k]; return {date:new Date(k), value:Math.round(cum*100)/100}; });
+}
+
+function renderDailyCumulativePnl(){
+  drawAxisLineChart('dailyCumWrap', dailyCumulativeSeries(), {xLabels:2});
+}
+
+function renderDrawdown(){
+  const series = dailyCumulativeSeries();
+  let dd = [];
+  if(series.length){
+    let peak = -Infinity;
+    dd = series.map(p=>{
+      peak = Math.max(peak, p.value);
+      return {date:p.date, value: Math.round((p.value-peak)*100)/100};
+    });
+  }
+  const result = drawAxisLineChart('drawdownWrap', dd, {xLabels:2, forceColor:'var(--red)', minMax:0});
+  const current = dd.length ? dd[dd.length-1].value : 0;
+  const wrap = document.getElementById('drawdownWrap');
+  wrap.innerHTML += `<div style="font-size:11px; color:var(--text-dimmer); margin-top:8px;">Current: <span style="color:var(--red); font-family:'IBM Plex Mono',monospace;">${fmtMoney(current)}</span></div>`;
+}
+
+function renderRecentPnl(){
+  const days = 7;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const byDay = {};
+  closedTradesAll().forEach(t=>{
+    if(!t.closedAt) return;
+    const d = new Date(t.closedAt); d.setHours(0,0,0,0);
+    const key = d.getTime();
+    byDay[key] = (byDay[key]||0) + t.pnl;
+  });
+  const pts = [];
+  for(let i=days-1;i>=0;i--){
+    const d = new Date(today.getTime() - i*86400000);
+    pts.push({date:d, value: Math.round((byDay[d.getTime()]||0)*100)/100});
+  }
+  drawAxisLineChart('recentPnlWrap', pts, {xLabels:4});
+}
+
+/* ---- calendar ---- */
+let calAnchor = new Date();
+function calPrev(){ calAnchor = new Date(calAnchor.getFullYear(), calAnchor.getMonth()-1, 1); renderCalendar(); }
+function calNext(){ calAnchor = new Date(calAnchor.getFullYear(), calAnchor.getMonth()+1, 1); renderCalendar(); }
+function dayPnlMap(){
+  const map = {};
+  closedTradesAll().forEach(t=>{
+    if(!t.closedAt) return;
+    const d = new Date(t.closedAt); d.setHours(0,0,0,0);
+    const key = d.getTime();
+    if(!map[key]) map[key] = {pnl:0, count:0};
+    map[key].pnl += t.pnl;
+    map[key].count += 1;
+  });
+  return map;
+}
+function renderCalendar(){
+  const grid = document.getElementById('calGrid');
+  const label = document.getElementById('calMonthLabel');
+  if(!grid) return;
+  const year = calAnchor.getFullYear(), month = calAnchor.getMonth();
+  label.textContent = calAnchor.toLocaleDateString(undefined,{month:'long', year:'numeric'});
+
+  const map = dayPnlMap();
+  const today = new Date(); today.setHours(0,0,0,0);
+  const firstOfMonth = new Date(year, month, 1);
+  const startDate = new Date(firstOfMonth);
+  startDate.setDate(startDate.getDate() - startDate.getDay());
+
+  const dows = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  let html = dows.map(d=>`<div class="cal-dow">${d}</div>`).join('') + `<div class="cal-dow">Weekly</div>`;
+
+  let cursor = new Date(startDate);
+  let totalWeeks = 0;
+  while(true){
+    let weekPnl = 0, weekTrades = 0;
+    let weekHtml = '';
+    for(let i=0;i<7;i++){
+      const inMonth = cursor.getMonth()===month;
+      const key = cursor.getTime();
+      const info = map[key];
+      const isToday = cursor.getTime()===today.getTime();
+      if(info){ weekPnl += info.pnl; weekTrades += info.count; }
+      weekHtml += `<div class="cal-day ${inMonth?'':'other'} ${isToday?'today':''}">
+        <div class="dnum">${cursor.getDate()}</div>
+        ${info ? `<div class="dpnl ${info.pnl>=0?'pos':'neg'}">${info.pnl>=0?'+':''}${fmtMoney(info.pnl)}</div><div class="dtrades">${info.count} trade${info.count!==1?'s':''}</div>` : ''}
+      </div>`;
+      cursor.setDate(cursor.getDate()+1);
+    }
+    weekHtml += `<div class="cal-week"><div class="wv ${weekPnl>=0?'pos':'neg'}">${weekPnl>=0?'+':''}${fmtMoney(weekPnl)}</div><div class="wt">${weekTrades} trade${weekTrades!==1?'s':''}</div></div>`;
+    html += weekHtml;
+    totalWeeks++;
+    if(cursor.getMonth()!==month && cursor.getDay()===0) break;
+    if(totalWeeks>6) break;
+  }
+  grid.innerHTML = html;
 }
 
 /* ============================================================
@@ -1703,7 +2155,8 @@ function renderAll(){
   renderFireView();
   renderLedger();
 }
-initAuthGate();
+// Auth is driven by the Firebase module script in <head> (see
+// window.__patchboardOnAuth above) — nothing to kick off here.
 </script>
 </body>
 </html>
