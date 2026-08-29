@@ -18,11 +18,11 @@
      General > Your apps > SDK setup and configuration).
      ============================================================ */
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
-  import { getAuth, onAuthStateChanged, signOut as fbSignOut } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+  import { getAuth, onAuthStateChanged, signOut as fbSignOut, updateProfile as fbUpdateProfile } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 
   const firebaseConfig = {
   apiKey: "AIzaSyAhGFDA50RbUb9y3OXrGwQutQYbONbIj4Q",
-  authDomain: "patchboard-nine.vercel.app",
+  authDomain: "patchboards.firebaseapp.com",
   projectId: "patchboards",
   storageBucket: "patchboards.firebasestorage.app",
   messagingSenderId: "940441238438",
@@ -31,9 +31,15 @@
 };
   const fbApp = initializeApp(firebaseConfig);
   const fbAuth = getAuth(fbApp);
+  let __fbUser = null;
   window.__fbSignOut = () => fbSignOut(fbAuth);
+  window.__fbUpdateDisplayName = async (name) => {
+    if(!__fbUser) throw new Error('Not signed in');
+    await fbUpdateProfile(__fbUser, { displayName: name });
+  };
 
   onAuthStateChanged(fbAuth, (user) => {
+    __fbUser = user;
     if (!user) {
       window.location.href = 'login.html';
       return;
@@ -153,6 +159,30 @@
     display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700;
     cursor:pointer; overflow:hidden; background-size:cover; background-position:center;
   }
+  .tb-user-wrap{position:relative;}
+  .user-menu{
+    position:absolute; top:38px; right:0; min-width:180px; background:var(--panel-2); border:1px solid var(--line);
+    border-radius:10px; padding:6px; box-shadow:0 12px 30px rgba(0,0,0,0.45); display:none; z-index:40;
+  }
+  .user-menu.show{display:block;}
+  .user-menu-head{padding:8px 10px 10px 10px; border-bottom:1px solid var(--line); margin-bottom:6px;}
+  .user-menu-head .um-name{font-size:13px; font-weight:600; color:var(--text);}
+  .user-menu-head .um-email{font-size:11px; color:var(--text-dimmer); margin-top:2px;}
+  .user-menu-item{
+    display:flex; align-items:center; gap:9px; width:100%; padding:8px 10px; border-radius:6px;
+    background:none; border:none; color:var(--text-dim); font-size:13px; text-align:left;
+  }
+  .user-menu-item svg{width:15px; height:15px; flex-shrink:0; opacity:0.85;}
+  .user-menu-item:hover{background:rgba(255,255,255,0.05); color:var(--text);}
+  .user-menu-item.danger:hover{color:var(--red);}
+  .user-menu-sep{height:1px; background:var(--line); margin:6px 0;}
+  .avatar-picker{display:flex; flex-direction:column; align-items:center; gap:12px; margin-bottom:18px;}
+  .avatar-picker-img{
+    width:84px; height:84px; border-radius:50%; background:var(--brass); color:#fff;
+    display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:700;
+    overflow:hidden; background-size:cover; background-position:center; border:2px solid var(--line);
+  }
+  .avatar-picker input[type=file]{display:none;}
   .view{display:none;}
   .view.active{display:block; animation:fadein .25s ease;}
   @keyframes fadein{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
@@ -594,7 +624,19 @@
         <div class="tb-status"><span class="tb-dot"></span>Market Open</div>
         <button class="tb-icon-btn" title="Help">?</button>
         <button class="tb-icon-btn" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
-        <div class="tb-avatar" id="tbAvatar" title="Sign out" onclick="signOut()">P</div>
+        <div class="tb-user-wrap">
+          <div class="tb-avatar" id="tbAvatar" title="Account menu" onclick="toggleUserMenu(event)">P</div>
+          <div class="user-menu" id="userMenu">
+            <div class="user-menu-head">
+              <div class="um-name" id="umName">Trader</div>
+              <div class="um-email" id="umEmail"></div>
+            </div>
+            <button class="user-menu-item" onclick="openProfileModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Profile</button>
+            <button class="user-menu-item" onclick="openSettingsModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+            <div class="user-menu-sep"></div>
+            <button class="user-menu-item danger" onclick="signOut()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sign Out</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -950,6 +992,43 @@
   </div>
 </div>
 
+<!-- ============ Profile modal ============ -->
+<div class="overlay" id="profileOverlay">
+  <div class="modal">
+    <h3>My Profile</h3>
+    <div class="avatar-picker">
+      <div class="avatar-picker-img" id="profileAvatarPreview">P</div>
+      <button class="btn btn-sm" type="button" onclick="document.getElementById('profileAvatarInput').click()">Change photo</button>
+      <input type="file" id="profileAvatarInput" accept="image/*" onchange="handleAvatarFile(event)">
+    </div>
+    <div class="field">
+      <label>Username</label>
+      <input id="profileUsername" type="text" placeholder="Your display name">
+    </div>
+    <p class="hint">Photo is stored with your account data; username updates your sign-in profile.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeProfileModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProfile()">Save Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Settings modal ============ -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal">
+    <h3>Settings</h3>
+    <div class="field">
+      <label>Signed in as</label>
+      <input type="text" id="settingsEmail" disabled>
+    </div>
+    <p class="hint">More preferences are coming soon. For now you can update your profile or sign out from the account menu.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeSettingsModal()">Close</button>
+      <button class="btn" style="border-color:var(--red); color:var(--red);" onclick="signOut()">Sign Out</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script>
@@ -984,8 +1063,12 @@ function updateUserChrome(){
   }
   av.title = `${currentUser.name} · click to sign out`;
 }
-function enterApp(){
+async function enterApp(){
   document.getElementById('authGate').style.display = 'none';
+  try{
+    const saved = await storageGet('pb-avatar:'+userKey());
+    if(saved && saved.value) currentUser.picture = saved.value;
+  }catch(e){ /* no saved avatar yet */ }
   updateUserChrome();
   loadState();
 }
@@ -999,6 +1082,86 @@ window.__patchboardOnAuth = function(fbUser){
 if(window.__patchboardPendingUser){
   window.__patchboardOnAuth(window.__patchboardPendingUser);
 }
+
+/* ---- account dropdown menu + profile/settings modals ---- */
+let pendingAvatarDataUrl = null;
+
+document.addEventListener('click', (e)=>{
+  const menu = document.getElementById('userMenu');
+  const wrap = document.querySelector('.tb-user-wrap');
+  if(menu && menu.classList.contains('show') && wrap && !wrap.contains(e.target)){
+    menu.classList.remove('show');
+  }
+});
+function toggleUserMenu(e){
+  e.stopPropagation();
+  const menu = document.getElementById('userMenu');
+  if(!menu) return;
+  if(!menu.classList.contains('show')){
+    document.getElementById('umName').textContent = (currentUser && currentUser.name) || 'Trader';
+    document.getElementById('umEmail').textContent = (currentUser && currentUser.email) || '';
+  }
+  menu.classList.toggle('show');
+}
+
+function openProfileModal(){
+  document.getElementById('userMenu').classList.remove('show');
+  pendingAvatarDataUrl = null;
+  document.getElementById('profileUsername').value = (currentUser && currentUser.name) || '';
+  const preview = document.getElementById('profileAvatarPreview');
+  const pic = currentUser && currentUser.picture;
+  if(pic){
+    preview.style.backgroundImage = `url(${pic})`;
+    preview.textContent = '';
+  }else{
+    preview.style.backgroundImage = 'none';
+    preview.textContent = ((currentUser && (currentUser.name||currentUser.email))||'?').trim().charAt(0).toUpperCase();
+  }
+  document.getElementById('profileOverlay').classList.add('show');
+}
+function closeProfileModal(){ document.getElementById('profileOverlay').classList.remove('show'); }
+
+function handleAvatarFile(e){
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  if(file.size > 1024*1024*2){ toast('Please pick an image under 2MB'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingAvatarDataUrl = reader.result;
+    const preview = document.getElementById('profileAvatarPreview');
+    preview.style.backgroundImage = `url(${pendingAvatarDataUrl})`;
+    preview.textContent = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function saveProfile(){
+  const name = document.getElementById('profileUsername').value.trim();
+  if(!name){ toast('Enter a username'); return; }
+  try{
+    if(window.__fbUpdateDisplayName) await window.__fbUpdateDisplayName(name);
+  }catch(e){
+    console.error(e);
+    toast('Could not update username — try again');
+    return;
+  }
+  currentUser.name = name;
+  if(pendingAvatarDataUrl){
+    currentUser.picture = pendingAvatarDataUrl;
+    try{ await storageSet('pb-avatar:'+userKey(), pendingAvatarDataUrl); }
+    catch(e){ console.warn('avatar not persisted', e); }
+  }
+  updateUserChrome();
+  closeProfileModal();
+  toast('Profile updated');
+}
+
+function openSettingsModal(){
+  document.getElementById('userMenu').classList.remove('show');
+  document.getElementById('settingsEmail').value = (currentUser && currentUser.email) || '';
+  document.getElementById('settingsOverlay').classList.add('show');
+}
+function closeSettingsModal(){ document.getElementById('settingsOverlay').classList.remove('show'); }
 
 
 /* ============================================================
