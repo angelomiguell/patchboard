@@ -1,11 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/login.html",
-      "destination": "/"
-    },
-    {
-      "source": "/index.html",
+      "source": "/(.*)",
       "destination": "/"
     }
   ]

@@ -28,6 +28,7 @@
 
   a{color:inherit;}
   button{font-family:inherit; cursor:pointer;}
+  input{font-family:inherit;}
   input,select{font-family:inherit;}
 
   ::selection{background:var(--brass-soft);}

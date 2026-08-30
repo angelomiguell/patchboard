@@ -1,27 +1,11 @@
-:root{
-    --ink:#0A0A0F;
-    --panel:#131318;
-    --panel-2:#1A1A22;
-    --line:#26262F;
-    --brass:#3B63F6;
-    --brass-soft:rgba(59,99,246,0.16);
-    --text:#F2F3F5;
-    --text-dim:#9195A0;
-    --text-dimmer:#5B5E68;
-    --red:#EF5350;
-    --red-soft:rgba(239,83,80,0.14);
-  }
-  *{box-sizing:border-box; margin:0; padding:0;}
-  html,body{height:100%;}
-  body{
-    background:var(--ink); color:var(--text); font-family:'Inter',sans-serif;
+/* :root variables and the shared *{}/body{}/button{} reset live in index.css,
+   which is loaded globally alongside this stylesheet. */
+  .login-page{
     min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;
     background-image:
       radial-gradient(circle at 20% 20%, rgba(59,99,246,0.12), transparent 45%),
       radial-gradient(circle at 80% 80%, rgba(139,124,246,0.08), transparent 45%);
   }
-  button{font-family:inherit; cursor:pointer;}
-  input{font-family:inherit;}
 
   .gate-card{
     width:100%; max-width:380px; background:var(--panel); border:1px solid var(--line);
