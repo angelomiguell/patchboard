@@ -16,7 +16,7 @@ export function SharePage() {
   const { user } = useAuth();
   const toast = useToast();
   const [masked, setMasked] = useState(true);
-  const [tag, setTag] = useState("COPY TRADING");
+  const [tag, setTag] = useState("PATCH");
   // bg: { type: "preset", presetId } | { type: "image", url } | { type: "video", url }
   const [bg, setBg] = useState({ type: "preset", presetId: "default" });
   const cardRef = useRef(null);
