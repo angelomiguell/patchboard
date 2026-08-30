@@ -233,12 +233,7 @@ export function SharePage() {
               </div>
               <div className="sc-brand-name">Patchboard</div>
             </div>
-            <div className="sc-meta">
-              <span className="sc-tag">{(tag || "COPY TRADING").toUpperCase()}</span>
-              <div className="sc-date">
-                {now.toLocaleString(undefined, { month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
-              </div>
-            </div>
+            <div className="sc-tag-big">{(tag || "COPY TRADING").toUpperCase()}</div>
           </div>
           <div className="sc-stats">
             <div className="sc-stat">
@@ -289,13 +284,25 @@ export function SharePage() {
             )}
           </div>
           <div className="sc-foot">
-            <div className="sc-user-chip">
-              <div className="sc-user-avatar" style={user?.picture ? { backgroundImage: `url(${user.picture})` } : undefined}>
-                {!user?.picture && userInitial}
+            <div className="sc-foot-left">
+              <div className="sc-user-chip">
+                <div className="sc-user-avatar" style={user?.picture ? { backgroundImage: `url(${user.picture})` } : undefined}>
+                  {!user?.picture && userInitial}
+                </div>
+                <span className="sc-user-name">@{user?.name || "trader"}</span>
               </div>
-              <span className="sc-user-name">@{user?.name || "trader"}</span>
+              <div className="sc-watermark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                </svg>
+                <span>{typeof window !== "undefined" ? window.location.host : "patchboard"}</span>
+              </div>
             </div>
-            <div className="sc-foot-brand">Generated {now.toLocaleDateString()}</div>
+            <div className="sc-date-chip">
+              {now.toLocaleString(undefined, { month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
+            </div>
           </div>
         </div>
       </div>
