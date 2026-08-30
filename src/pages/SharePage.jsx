@@ -1,17 +1,27 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import html2canvas from "html2canvas";
 import { useData } from "../context/DataContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { ToggleRow } from "../components/common/ToggleRow.jsx";
 import { dayPnlForAccount, totalPnl, truncate, fmtMoney } from "../lib/calc.js";
+import { BACKGROUND_PRESETS } from "../lib/shareBackgrounds.js";
 import logo from "../assets/logo.png";
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
 export function SharePage() {
   const { accounts, trades } = useData();
   const toast = useToast();
   const [masked, setMasked] = useState(true);
   const [tag, setTag] = useState("COPY TRADING");
+  // bg: { type: "preset", presetId } | { type: "image", url } | { type: "video", url }
+  const [bg, setBg] = useState({ type: "preset", presetId: "default" });
   const cardRef = useRef(null);
+  const videoRef = useRef(null);
+  const imageInputRef = useRef(null);
+  const videoInputRef = useRef(null);
+  const objectUrlRef = useRef(null);
 
   const profit = totalPnl(trades);
   const ranked = accounts.map((a) => ({ a, day: dayPnlForAccount(trades, a.id) })).sort((x, y) => y.day - x.day);
@@ -19,8 +29,78 @@ export function SharePage() {
   const rest = ranked.length - shown.length;
   const now = new Date();
 
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    };
+  }, []);
+
+  function setCustomBg(type, url) {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = url;
+    setBg({ type, url });
+  }
+
+  function handleImageFile(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast("Please pick an image under 8MB");
+      return;
+    }
+    setCustomBg("image", URL.createObjectURL(file));
+  }
+
+  function handleVideoFile(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_VIDEO_BYTES) {
+      toast("Please pick a video under 40MB");
+      return;
+    }
+    setCustomBg("video", URL.createObjectURL(file));
+  }
+
+  function clearCustomBg() {
+    selectPreset("default");
+  }
+
+  function selectPreset(presetId) {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    setBg({ type: "preset", presetId });
+  }
+
+  function captureVideoFrame() {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png");
+  }
+
   async function renderCardToCanvas() {
-    return await html2canvas(cardRef.current, { backgroundColor: null, scale: 2 });
+    const videoFrame = bg.type === "video" ? captureVideoFrame() : null;
+    return await html2canvas(cardRef.current, {
+      backgroundColor: null,
+      scale: 2,
+      useCORS: true,
+      onclone: (doc) => {
+        if (!videoFrame) return;
+        const video = doc.getElementById("shareBgVideo");
+        if (!video) return;
+        const img = doc.createElement("img");
+        img.src = videoFrame;
+        img.className = video.className;
+        video.replaceWith(img);
+      },
+    });
   }
 
   async function downloadShareCard() {
@@ -55,6 +135,9 @@ export function SharePage() {
     }
   }
 
+  const activePreset = bg.type === "preset" ? bg.presetId : null;
+  const cardStyle = bg.type === "preset" ? { background: BACKGROUND_PRESETS.find((p) => p.id === bg.presetId)?.css } : undefined;
+
   return (
     <>
       <div className="page-head">
@@ -88,6 +171,41 @@ export function SharePage() {
             <label>Card tag</label>
             <input value={tag} onChange={(e) => setTag(e.target.value)} />
           </div>
+
+          <div className="field">
+            <label>Background</label>
+            <div className="bg-swatches">
+              {BACKGROUND_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`bg-swatch ${activePreset === p.id ? "sel" : ""}`}
+                  style={{ background: p.css }}
+                  title={p.label}
+                  onClick={() => selectPreset(p.id)}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="bg-upload-row">
+            <button className="btn btn-sm" type="button" onClick={() => imageInputRef.current?.click()}>
+              Add Image
+            </button>
+            <button className="btn btn-sm" type="button" onClick={() => videoInputRef.current?.click()}>
+              Add Video
+            </button>
+          </div>
+          <input ref={imageInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleImageFile} />
+          <input ref={videoInputRef} type="file" accept="video/*" style={{ display: "none" }} onChange={handleVideoFile} />
+          {(bg.type === "image" || bg.type === "video") && (
+            <div className="bg-clear-row">
+              <span>Custom {bg.type} background active</span>
+              <button type="button" onClick={clearCustomBg}>
+                Remove
+              </button>
+            </div>
+          )}
+
           <button className="btn btn-primary" style={{ width: "100%", justifyContent: "center", marginBottom: 10 }} onClick={downloadShareCard}>
             Download PNG
           </button>
@@ -99,7 +217,12 @@ export function SharePage() {
           </p>
         </div>
 
-        <div id="shareCardEl" ref={cardRef}>
+        <div id="shareCardEl" ref={cardRef} style={cardStyle}>
+          {bg.type === "image" && <img className="sc-bg-media" src={bg.url} alt="" />}
+          {bg.type === "video" && (
+            <video ref={videoRef} id="shareBgVideo" className="sc-bg-media" src={bg.url} autoPlay loop muted playsInline />
+          )}
+          {(bg.type === "image" || bg.type === "video") && <div className="sc-bg-scrim" />}
           <div className="sc-head">
             <div className="sc-brand">
               <div className="sc-brand-mark">

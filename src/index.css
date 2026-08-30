@@ -412,6 +412,13 @@
   .mask-row{display:flex; align-items:center; justify-content:space-between; padding:10px 0;}
   .mask-row .lbl{font-size:13px; font-weight:500;}
   .mask-row .sub{font-size:11px; color:var(--text-dimmer); margin-top:2px;}
+  .bg-swatches{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;}
+  .bg-swatch{width:36px; height:36px; border-radius:9px; border:2px solid var(--line); cursor:pointer; padding:0; background-size:cover; background-position:center;}
+  .bg-swatch.sel{border-color:var(--brass); box-shadow:0 0 0 2px var(--brass-soft);}
+  .bg-upload-row{display:flex; gap:8px; margin-bottom:10px;}
+  .bg-upload-row .btn{flex:1; justify-content:center;}
+  .bg-clear-row{display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--text-dimmer); margin-bottom:14px;}
+  .bg-clear-row button{color:var(--red); background:none; border:none; font-size:12px; padding:0;}
 
   #shareCardEl{
     width:100%; max-width:640px; border-radius:20px; padding:32px;
@@ -422,13 +429,15 @@
     box-shadow:0 20px 60px rgba(0,0,0,0.45);
   }
   #shareCardEl::before{
-    content:''; position:absolute; inset:0; opacity:0.5; pointer-events:none;
+    content:''; position:absolute; inset:0; opacity:0.5; pointer-events:none; z-index:0;
     background-image: radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px);
     background-size:16px 16px;
     -webkit-mask-image:linear-gradient(180deg, transparent, rgba(0,0,0,0.5) 60%, transparent);
             mask-image:linear-gradient(180deg, transparent, rgba(0,0,0,0.5) 60%, transparent);
   }
-  .sc-head{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; position:relative;}
+  .sc-bg-media{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0;}
+  .sc-bg-scrim{position:absolute; inset:0; z-index:1; background:linear-gradient(180deg, rgba(5,8,20,0.45), rgba(5,8,20,0.68));}
+  .sc-head{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; position:relative; z-index:2;}
   .sc-brand{display:flex; align-items:center; gap:10px;}
   .sc-brand-mark{width:34px; height:34px; border-radius:9px; background:rgba(255,255,255,0.14); display:flex; align-items:center; justify-content:center; overflow:hidden;}
   .sc-brand-mark svg{width:19px; height:19px;}
@@ -437,12 +446,12 @@
   .sc-meta{text-align:right;}
   .sc-tag{font-size:11px; font-weight:700; color:#fff; background:rgba(255,255,255,0.14); padding:3px 10px; border-radius:20px; display:inline-block;}
   .sc-date{font-size:11px; color:rgba(255,255,255,0.6); margin-top:6px;}
-  .sc-stats{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:18px; position:relative;}
+  .sc-stats{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:18px; position:relative; z-index:2;}
   .sc-stat{background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:14px 16px; text-align:center;}
   .sc-stat .l{font-size:11px; color:rgba(255,255,255,0.65); margin-bottom:8px;}
   .sc-stat .v{font-size:22px; font-weight:800; color:#fff;}
   .sc-stat .v.profit{color:#4ADE80;}
-  .sc-table{background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:12px; overflow:hidden; position:relative;}
+  .sc-table{background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:12px; overflow:hidden; position:relative; z-index:2;}
   .sc-table-head{font-size:15px; font-weight:700; color:#fff; padding:14px 16px 10px 16px; text-align:center;}
   .sc-cols{display:flex; justify-content:space-between; padding:0 16px 8px 16px; font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:rgba(255,255,255,0.45);}
   .sc-row{display:flex; justify-content:space-between; padding:9px 16px; font-size:13px; color:#fff; border-top:1px solid rgba(255,255,255,0.08);}
@@ -450,7 +459,7 @@
   .sc-row .c2{width:110px; text-align:right; color:rgba(255,255,255,0.8);}
   .sc-row .c3{width:100px; text-align:right; font-weight:600;}
   .sc-more{text-align:center; padding:10px; font-size:12px; color:rgba(255,255,255,0.5); border-top:1px solid rgba(255,255,255,0.08);}
-  .sc-foot{display:flex; justify-content:space-between; align-items:center; margin-top:20px; position:relative;}
+  .sc-foot{display:flex; justify-content:space-between; align-items:center; margin-top:20px; position:relative; z-index:2;}
   .sc-foot-brand{display:flex; align-items:center; gap:8px; font-size:11px; color:rgba(255,255,255,0.55);}
   .sc-foot-brand .dot{width:6px; height:6px; border-radius:50%; background:#4ADE80;}
 
