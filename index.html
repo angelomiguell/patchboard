@@ -534,7 +534,7 @@
   .abar-seg-loss{background:var(--red);}
   .abar-labels{display:flex; justify-content:space-between; font-size:10px; margin-top:6px; color:var(--text-dimmer);}
 
-  .analytics-charts-row{display:grid; grid-template-columns:0.85fr 1.15fr 1.15fr 0.85fr; gap:14px; margin:18px auto 0 auto; max-width:1180px; align-items:stretch;}
+  .analytics-charts-row{display:grid; grid-template-columns:0.85fr 1.15fr 1.15fr 0.85fr; gap:14px; margin:18px auto 0 auto; max-width:1180px; align-items:stretch; justify-content:center; justify-items:stretch;}
   @media (max-width:1000px){.analytics-charts-row{grid-template-columns:1fr 1fr;}}
   @media (max-width:620px){.analytics-charts-row{grid-template-columns:1fr;}}
   .achart-panel{display:flex; flex-direction:column;}
@@ -548,6 +548,26 @@
   .score-fill{height:100%; background:var(--brass); border-radius:4px; transition:width .3s;}
 
   .cal-panel{margin-top:18px;}
+
+  /* ---------- market sessions ---------- */
+  .sessions-panel{margin:0 auto 22px auto; max-width:1180px;}
+  .sessions-row{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px;}
+  .session-item{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:14px 16px;
+    display:flex; flex-direction:column; gap:8px; position:relative; overflow:hidden;
+  }
+  .session-item.open{border-color:var(--green); background:var(--green-soft);}
+  .session-item .si-top{display:flex; justify-content:space-between; align-items:center;}
+  .session-item .si-name{font-size:13px; font-weight:600; color:var(--text);}
+  .session-item .si-badge{
+    font-size:9px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase;
+    padding:3px 8px; border-radius:20px; background:rgba(255,255,255,0.06); color:var(--text-dimmer);
+  }
+  .session-item.open .si-badge{background:var(--green); color:#08130c;}
+  .session-item .si-hours{font-size:11px; color:var(--text-dimmer); font-family:'IBM Plex Mono',monospace;}
+  .session-item .si-dot{width:7px; height:7px; border-radius:50%; background:var(--text-dimmer); flex-shrink:0;}
+  .session-item.open .si-dot{background:var(--green); box-shadow:0 0 6px var(--green); animation:sessPulse 1.8s ease-in-out infinite;}
+  @keyframes sessPulse{0%,100%{opacity:1;} 50%{opacity:0.4;}}
   .cal-head{display:flex; align-items:center; justify-content:center; gap:20px; margin-bottom:18px; flex-wrap:wrap; position:relative;}
   .cal-brand{display:flex; align-items:center; gap:8px; font-weight:600; font-size:14px; position:absolute; left:0;}
   .cal-brand .mark{width:20px; height:20px; border-radius:5px; overflow:hidden; flex-shrink:0;}
@@ -672,6 +692,11 @@
           <div class="qicon" style="color:var(--red);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
           <span>Flatten All</span>
         </button>
+      </div>
+
+      <div class="panel sessions-panel">
+        <div class="panel-title"><h3>Market Sessions</h3></div>
+        <div class="sessions-row" id="sessionsRow"></div>
       </div>
 
       <div class="grid-stats" id="statGrid"></div>
@@ -1275,6 +1300,46 @@ function openTradesCount(){
   return trades.filter(t=>t.status==='open').length;
 }
 
+/* ============================================================
+   MARKET SESSIONS — standard forex session hours in UTC (approximate,
+   doesn't account for regional DST shifts). Recomputed every minute
+   so the open/closed state stays current without a page refresh.
+   ============================================================ */
+const MARKET_SESSIONS = [
+  {name:'Sydney',   openUTC:22, closeUTC:7},
+  {name:'Tokyo',    openUTC:0,  closeUTC:9},
+  {name:'London',   openUTC:8,  closeUTC:17},
+  {name:'New York', openUTC:13, closeUTC:22}
+];
+function isSessionOpen(session, utcHour){
+  if(session.openUTC < session.closeUTC){
+    return utcHour >= session.openUTC && utcHour < session.closeUTC;
+  }
+  // wraps past midnight UTC (e.g. Sydney 22:00 -> 07:00)
+  return utcHour >= session.openUTC || utcHour < session.closeUTC;
+}
+function fmtUTCHour(h){ return String(h).padStart(2,'0')+':00'; }
+function renderMarketSessions(){
+  const wrap = document.getElementById('sessionsRow');
+  if(!wrap) return;
+  const now = new Date();
+  const utcHour = now.getUTCHours();
+  wrap.innerHTML = MARKET_SESSIONS.map(s=>{
+    const open = isSessionOpen(s, utcHour);
+    return `<div class="session-item ${open?'open':''}">
+      <div class="si-top">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="si-dot"></span>
+          <span class="si-name">${s.name}</span>
+        </div>
+        <span class="si-badge">${open?'Open':'Closed'}</span>
+      </div>
+      <div class="si-hours">${fmtUTCHour(s.openUTC)} – ${fmtUTCHour(s.closeUTC)} UTC</div>
+    </div>`;
+  }).join('');
+}
+setInterval(renderMarketSessions, 60000);
+
 function renderDashboard(){
   const grid = document.getElementById('statGrid');
   const pnl = totalPnl();
@@ -1313,6 +1378,7 @@ function renderDashboard(){
   renderDrawdown();
   renderRecentPnl();
   renderCalendar();
+  renderMarketSessions();
 }
 
 function isToday(ts){
