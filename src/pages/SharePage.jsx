@@ -12,6 +12,21 @@ import logo from "../assets/logo.png";
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
+// MP4/H.264 recording via MediaRecorder is only natively supported in some
+// browsers (Safari, newer Chrome/Edge builds) — WebM/VP9 is the universal
+// fallback. Pick the best container this browser can actually record to.
+function pickRecordingFormat() {
+  const candidates = [
+    { mimeType: "video/mp4;codecs=avc1", extension: "mp4" },
+    { mimeType: "video/mp4;codecs=h264", extension: "mp4" },
+    { mimeType: "video/mp4", extension: "mp4" },
+    { mimeType: "video/webm;codecs=vp9", extension: "webm" },
+    { mimeType: "video/webm;codecs=vp8", extension: "webm" },
+    { mimeType: "video/webm", extension: "webm" },
+  ];
+  return candidates.find((c) => window.MediaRecorder && MediaRecorder.isTypeSupported(c.mimeType)) || candidates[candidates.length - 1];
+}
+
 export function SharePage() {
   const { accounts, trades } = useData();
   const { user } = useAuth();
@@ -21,6 +36,8 @@ export function SharePage() {
   const [layout, setLayout] = useState("standard"); // "standard" | "profit" | "trades" | "daily"
   // bg: { type: "preset", presetId } | { type: "image", url } | { type: "video", url }
   const [bg, setBg] = useState({ type: "preset", presetId: "default" });
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(null);
   const cardRef = useRef(null);
   const videoRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -147,6 +164,137 @@ export function SharePage() {
     }
   }
 
+  async function downloadShareVideo() {
+    if (bg.type !== "video" || recording) return;
+    const video = videoRef.current;
+    const cardEl = cardRef.current;
+    if (!video || !cardEl) return;
+
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+      toast("Video export isn't supported in this browser — try Chrome or Edge");
+      return;
+    }
+
+    const durationSource = video.duration;
+    const seconds = Math.min(Number.isFinite(durationSource) && durationSource > 0 ? durationSource : 30, 30);
+
+    setRecording(true);
+    setRecordSeconds(seconds);
+    let raf = null;
+    try {
+      // Pin the exact CSS-pixel box we're rendering so the overlay snapshot
+      // below and the per-frame video draw always agree on dimensions — if
+      // html2canvas were left to auto-measure independently, any tiny
+      // mismatch would stretch the overlay out of alignment with the video.
+      const scale = 3;
+      const cssWidth = cardEl.offsetWidth;
+      const cssHeight = cardEl.offsetHeight;
+      const width = cssWidth * scale;
+      const height = cssHeight * scale;
+      const radius = 20 * scale;
+
+      // Render the card's content (head/stats/table/foot) alone, with a transparent
+      // background, so it can be composited over each live video frame below.
+      const overlayCanvas = await html2canvas(cardEl, {
+        backgroundColor: null,
+        scale,
+        width: cssWidth,
+        height: cssHeight,
+        useCORS: true,
+        onclone: (doc) => {
+          const clone = doc.getElementById("shareCardEl");
+          if (clone) clone.style.background = "none";
+          const media = doc.querySelector(".sc-bg-media");
+          if (media) media.style.display = "none";
+          const scrim = doc.querySelector(".sc-bg-scrim");
+          if (scrim) scrim.style.display = "none";
+        },
+      });
+
+      const outCanvas = document.createElement("canvas");
+      outCanvas.width = width;
+      outCanvas.height = height;
+      const ctx = outCanvas.getContext("2d");
+
+      function drawFrame() {
+        ctx.clearRect(0, 0, width, height);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(radius, 0);
+        ctx.arcTo(width, 0, width, height, radius);
+        ctx.arcTo(width, height, 0, height, radius);
+        ctx.arcTo(0, height, 0, 0, radius);
+        ctx.arcTo(0, 0, width, 0, radius);
+        ctx.closePath();
+        ctx.clip();
+
+        const vw = video.videoWidth, vh = video.videoHeight;
+        if (vw && vh) {
+          const cardRatio = width / height;
+          const vidRatio = vw / vh;
+          let sx, sy, sw, sh;
+          if (vidRatio > cardRatio) {
+            sh = vh;
+            sw = vh * cardRatio;
+            sx = (vw - sw) / 2;
+            sy = 0;
+          } else {
+            sw = vw;
+            sh = vw / cardRatio;
+            sx = 0;
+            sy = (vh - sh) / 2;
+          }
+          ctx.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
+        }
+
+        const scrimGrad = ctx.createLinearGradient(0, 0, 0, height);
+        scrimGrad.addColorStop(0, "rgba(5,8,20,0.45)");
+        scrimGrad.addColorStop(1, "rgba(5,8,20,0.68)");
+        ctx.fillStyle = scrimGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.drawImage(overlayCanvas, 0, 0, width, height);
+        ctx.restore();
+        raf = requestAnimationFrame(drawFrame);
+      }
+      drawFrame();
+
+      const stream = outCanvas.captureStream(30);
+      const { mimeType, extension } = pickRecordingFormat();
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 16_000_000 });
+      const chunks = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      const stopped = new Promise((resolve) => {
+        recorder.onstop = resolve;
+      });
+
+      recorder.start();
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      recorder.stop();
+      cancelAnimationFrame(raf);
+      raf = null;
+      await stopped;
+
+      const blob = new Blob(chunks, { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.download = `patchboard-pnl-card.${extension}`;
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+      toast(extension === "mp4" ? "Video downloaded" : "Video downloaded as .webm — this browser can't record MP4 directly");
+    } catch (e) {
+      console.error(e);
+      toast("Could not record the video — try again");
+    } finally {
+      if (raf) cancelAnimationFrame(raf);
+      setRecording(false);
+      setRecordSeconds(null);
+    }
+  }
+
   const activePreset = bg.type === "preset" ? bg.presetId : null;
   const cardStyle = bg.type === "preset" ? { background: BACKGROUND_PRESETS.find((p) => p.id === bg.presetId)?.css } : undefined;
 
@@ -230,11 +378,18 @@ export function SharePage() {
           <button className="btn btn-primary" style={{ width: "100%", justifyContent: "center", marginBottom: 10 }} onClick={downloadShareCard}>
             Download PNG
           </button>
-          <button className="btn" style={{ width: "100%", justifyContent: "center" }} onClick={copyShareCard}>
+          <button className="btn" style={{ width: "100%", justifyContent: "center", marginBottom: bg.type === "video" ? 10 : 0 }} onClick={copyShareCard}>
             Copy Image
           </button>
+          {bg.type === "video" && (
+            <button className="btn" style={{ width: "100%", justifyContent: "center" }} onClick={downloadShareVideo} disabled={recording}>
+              {recording ? `Recording… ${Math.round(recordSeconds)}s` : "Save as Video"}
+            </button>
+          )}
           <p className="hint" style={{ marginTop: 14 }}>
             Rendered entirely in your browser from the data in this session — nothing is uploaded anywhere.
+            {bg.type === "video" &&
+              " Video matches your clip's length (capped at 30s) and saves silent, as .mp4 where the browser supports it, otherwise .webm."}
           </p>
         </div>
 
