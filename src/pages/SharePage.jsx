@@ -231,9 +231,8 @@ export function SharePage() {
               <div className="sc-brand-mark">
                 <img src={logo} alt="Patchboard logo" />
               </div>
-              <div className="sc-brand-name">Patchboard</div>
             </div>
-            <div className="sc-tag-big">{(tag || "COPY TRADING").toUpperCase()}</div>
+            <div className="sc-tag-big">{(tag || "PATCH").toUpperCase()}</div>
           </div>
           <div className="sc-stats">
             <div className="sc-stat">
