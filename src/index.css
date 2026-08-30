@@ -443,7 +443,7 @@
   .sc-brand-mark svg{width:19px; height:19px;}
   .sc-brand-mark img{width:100%; height:100%; object-fit:cover;}
   .sc-brand-name{font-size:20px; font-weight:800; color:#fff; letter-spacing:-0.01em;}
-  .sc-tag-big{font-size:34px; font-weight:800; color:#fff; letter-spacing:-0.02em; line-height:1; text-align:right; max-width:60%;}
+  .sc-tag-big{font-size:23px; font-weight:500; color:#fff; letter-spacing:-0.02em; line-height:1; text-align:right; max-width:60%;}
   .sc-stats{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:18px; position:relative; z-index:2;}
   .sc-stat{background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:14px 16px; text-align:center;}
   .sc-stat .l{font-size:11px; color:rgba(255,255,255,0.65); margin-bottom:8px;}
