@@ -4,8 +4,9 @@ import { useData } from "../context/DataContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { ToggleRow } from "../components/common/ToggleRow.jsx";
-import { dayPnlForAccount, totalPnl, truncate, fmtMoney } from "../lib/calc.js";
+import { dayPnlForAccount, totalPnl, truncate, fmtMoney, closedTradesAll, recentPnlSeries } from "../lib/calc.js";
 import { BACKGROUND_PRESETS } from "../lib/shareBackgrounds.js";
+import { AxisLineChart } from "../components/charts/AxisLineChart.jsx";
 import logo from "../assets/logo.png";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -17,7 +18,7 @@ export function SharePage() {
   const toast = useToast();
   const [masked, setMasked] = useState(true);
   const [tag, setTag] = useState("PATCH");
-  const [layout, setLayout] = useState("standard"); // "standard" | "profit"
+  const [layout, setLayout] = useState("standard"); // "standard" | "profit" | "trades" | "daily"
   // bg: { type: "preset", presetId } | { type: "image", url } | { type: "video", url }
   const [bg, setBg] = useState({ type: "preset", presetId: "default" });
   const cardRef = useRef(null);
@@ -31,6 +32,12 @@ export function SharePage() {
   const ranked = accounts.map((a) => ({ a, day: dayPnlForAccount(trades, a.id) })).sort((x, y) => y.day - x.day);
   const shown = ranked.slice(0, 8);
   const rest = ranked.length - shown.length;
+  const recentClosedTrades = closedTradesAll(trades)
+    .slice()
+    .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
+  const shownTrades = recentClosedTrades.slice(0, 8);
+  const restTrades = recentClosedTrades.length - shownTrades.length;
+  const dailySeries = recentPnlSeries(trades);
   const now = new Date();
   const userInitial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
 
@@ -174,14 +181,12 @@ export function SharePage() {
           />
           <div className="field">
             <label>Layout</label>
-            <ToggleRow
-              value={layout}
-              onChange={setLayout}
-              options={[
-                { value: "standard", label: "Standard" },
-                { value: "profit", label: "Profit Spotlight" },
-              ]}
-            />
+            <select value={layout} onChange={(e) => setLayout(e.target.value)}>
+              <option value="standard">Standard (Accounts)</option>
+              <option value="profit">Profit Spotlight</option>
+              <option value="trades">Per Trade</option>
+              <option value="daily">Daily PnL</option>
+            </select>
           </div>
           <div className="field">
             <label>Card tag</label>
@@ -284,38 +289,82 @@ export function SharePage() {
               </div>
             </div>
           )}
-          <div className="sc-table">
-            <div className="sc-table-head">All Copy Traded Accounts</div>
-            <div className="sc-cols">
-              <span>Account</span>
-              <span>Balance</span>
-              <span>Day P&amp;L</span>
-            </div>
-            <div>
-              {shown.length === 0 ? (
-                <div className="sc-row">
-                  <div className="c1" style={{ color: "rgba(255,255,255,0.5)" }}>
-                    No accounts patched in yet
-                  </div>
-                </div>
-              ) : (
-                shown.map(({ a, day }) => (
-                  <div className="sc-row" key={a.id}>
-                    <div className="c1">{masked ? "****" : truncate(a.name, 16)}</div>
-                    <div className="c2">{masked ? "****" : fmtMoney(a.balance)}</div>
-                    <div className="c3" style={{ color: day >= 0 ? "#4ADE80" : "#F87171" }}>
-                      {fmtMoney(day)}
+          {layout === "trades" ? (
+            <div className="sc-table">
+              <div className="sc-table-head">Recent Trades</div>
+              <div className="sc-cols">
+                <span>Symbol</span>
+                <span>Side</span>
+                <span>PnL</span>
+              </div>
+              <div>
+                {shownTrades.length === 0 ? (
+                  <div className="sc-row">
+                    <div className="c1" style={{ color: "rgba(255,255,255,0.5)" }}>
+                      No closed trades yet
                     </div>
                   </div>
-                ))
+                ) : (
+                  shownTrades.map((t) => (
+                    <div className="sc-row" key={t.id}>
+                      <div className="c1">{t.symbol}</div>
+                      <div className="c2" style={{ textTransform: "uppercase" }}>
+                        {t.side}
+                      </div>
+                      <div className="c3" style={{ color: t.pnl >= 0 ? "#4ADE80" : "#F87171" }}>
+                        {fmtMoney(t.pnl)}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              {restTrades > 0 && (
+                <div className="sc-more">
+                  +{restTrades} more trade{restTrades !== 1 ? "s" : ""}
+                </div>
               )}
             </div>
-            {rest > 0 && (
-              <div className="sc-more">
-                +{rest} more account{rest !== 1 ? "s" : ""}
+          ) : layout === "daily" ? (
+            <div className="sc-table">
+              <div className="sc-table-head">Daily PnL · Last 7 Days</div>
+              <div className="sc-daily-chart-wrap">
+                <AxisLineChart points={dailySeries} xLabels={4} />
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="sc-table">
+              <div className="sc-table-head">All Copy Traded Accounts</div>
+              <div className="sc-cols">
+                <span>Account</span>
+                <span>Balance</span>
+                <span>Day P&amp;L</span>
+              </div>
+              <div>
+                {shown.length === 0 ? (
+                  <div className="sc-row">
+                    <div className="c1" style={{ color: "rgba(255,255,255,0.5)" }}>
+                      No accounts patched in yet
+                    </div>
+                  </div>
+                ) : (
+                  shown.map(({ a, day }) => (
+                    <div className="sc-row" key={a.id}>
+                      <div className="c1">{masked ? "****" : truncate(a.name, 16)}</div>
+                      <div className="c2">{masked ? "****" : fmtMoney(a.balance)}</div>
+                      <div className="c3" style={{ color: day >= 0 ? "#4ADE80" : "#F87171" }}>
+                        {fmtMoney(day)}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+              {rest > 0 && (
+                <div className="sc-more">
+                  +{rest} more account{rest !== 1 ? "s" : ""}
+                </div>
+              )}
+            </div>
+          )}
           <div className="sc-foot">
             <div className="sc-foot-left">
               <div className="sc-user-chip">

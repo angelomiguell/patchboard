@@ -456,6 +456,7 @@
   .sc-stats-secondary{display:grid; grid-template-columns:repeat(2,1fr); gap:12px;}
   .sc-table{background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:12px; overflow:hidden; position:relative; z-index:2;}
   .sc-table-head{font-size:15px; font-weight:700; color:#fff; padding:14px 16px 10px 16px; text-align:center;}
+  .sc-daily-chart-wrap{padding:6px 16px 18px 16px;}
   .sc-cols{display:flex; justify-content:space-between; padding:0 16px 8px 16px; font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:rgba(255,255,255,0.45);}
   .sc-row{display:flex; justify-content:space-between; padding:9px 16px; font-size:13px; color:#fff; border-top:1px solid rgba(255,255,255,0.08);}
   .sc-row .c1{flex:1;}
