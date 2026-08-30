@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import html2canvas from "html2canvas";
 import { useData } from "../context/DataContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { ToggleRow } from "../components/common/ToggleRow.jsx";
 import { dayPnlForAccount, totalPnl, truncate, fmtMoney } from "../lib/calc.js";
@@ -12,6 +13,7 @@ const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
 export function SharePage() {
   const { accounts, trades } = useData();
+  const { user } = useAuth();
   const toast = useToast();
   const [masked, setMasked] = useState(true);
   const [tag, setTag] = useState("COPY TRADING");
@@ -28,6 +30,7 @@ export function SharePage() {
   const shown = ranked.slice(0, 8);
   const rest = ranked.length - shown.length;
   const now = new Date();
+  const userInitial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
 
   useEffect(() => {
     return () => {
@@ -286,9 +289,11 @@ export function SharePage() {
             )}
           </div>
           <div className="sc-foot">
-            <div className="sc-foot-brand">
-              <span className="dot" />
-              Patchboard Copy Trading Platform
+            <div className="sc-user-chip">
+              <div className="sc-user-avatar" style={user?.picture ? { backgroundImage: `url(${user.picture})` } : undefined}>
+                {!user?.picture && userInitial}
+              </div>
+              <span className="sc-user-name">@{user?.name || "trader"}</span>
             </div>
             <div className="sc-foot-brand">Generated {now.toLocaleDateString()}</div>
           </div>

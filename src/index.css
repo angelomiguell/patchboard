@@ -461,7 +461,9 @@
   .sc-more{text-align:center; padding:10px; font-size:12px; color:rgba(255,255,255,0.5); border-top:1px solid rgba(255,255,255,0.08);}
   .sc-foot{display:flex; justify-content:space-between; align-items:center; margin-top:20px; position:relative; z-index:2;}
   .sc-foot-brand{display:flex; align-items:center; gap:8px; font-size:11px; color:rgba(255,255,255,0.55);}
-  .sc-foot-brand .dot{width:6px; height:6px; border-radius:50%; background:#4ADE80;}
+  .sc-user-chip{display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.14); border-radius:999px; padding:5px 14px 5px 5px;}
+  .sc-user-avatar{width:26px; height:26px; border-radius:50%; background:rgba(255,255,255,0.18); background-size:cover; background-position:center; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#fff; flex-shrink:0;}
+  .sc-user-name{font-size:12px; font-weight:700; color:#fff;}
 
   .toast-wrap{position:fixed; bottom:20px; right:20px; z-index:60; display:flex; flex-direction:column; gap:8px;}
   .toast{
