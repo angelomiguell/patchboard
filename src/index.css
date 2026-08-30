@@ -449,6 +449,11 @@
   .sc-stat .l{font-size:11px; color:rgba(255,255,255,0.65); margin-bottom:8px;}
   .sc-stat .v{font-size:22px; font-weight:800; color:#fff;}
   .sc-stat .v.profit{color:#4ADE80;}
+  .sc-stats-profit{display:flex; flex-direction:column; gap:12px; margin-bottom:18px; position:relative; z-index:2;}
+  .sc-profit-hero{background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12); border-radius:16px; padding:24px 20px; text-align:center;}
+  .sc-profit-hero .l{font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:rgba(255,255,255,0.65); margin-bottom:10px;}
+  .sc-profit-hero .v{font-size:52px; font-weight:800; line-height:1;}
+  .sc-stats-secondary{display:grid; grid-template-columns:repeat(2,1fr); gap:12px;}
   .sc-table{background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:12px; overflow:hidden; position:relative; z-index:2;}
   .sc-table-head{font-size:15px; font-weight:700; color:#fff; padding:14px 16px 10px 16px; text-align:center;}
   .sc-cols{display:flex; justify-content:space-between; padding:0 16px 8px 16px; font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:rgba(255,255,255,0.45);}

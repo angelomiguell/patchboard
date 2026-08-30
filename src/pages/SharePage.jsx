@@ -17,6 +17,7 @@ export function SharePage() {
   const toast = useToast();
   const [masked, setMasked] = useState(true);
   const [tag, setTag] = useState("PATCH");
+  const [layout, setLayout] = useState("standard"); // "standard" | "profit"
   // bg: { type: "preset", presetId } | { type: "image", url } | { type: "video", url }
   const [bg, setBg] = useState({ type: "preset", presetId: "default" });
   const cardRef = useRef(null);
@@ -26,6 +27,7 @@ export function SharePage() {
   const objectUrlRef = useRef(null);
 
   const profit = totalPnl(trades);
+  const totalBalance = accounts.reduce((s, a) => s + Number(a.balance || 0), 0);
   const ranked = accounts.map((a) => ({ a, day: dayPnlForAccount(trades, a.id) })).sort((x, y) => y.day - x.day);
   const shown = ranked.slice(0, 8);
   const rest = ranked.length - shown.length;
@@ -171,6 +173,17 @@ export function SharePage() {
             ]}
           />
           <div className="field">
+            <label>Layout</label>
+            <ToggleRow
+              value={layout}
+              onChange={setLayout}
+              options={[
+                { value: "standard", label: "Standard" },
+                { value: "profit", label: "Profit Spotlight" },
+              ]}
+            />
+          </div>
+          <div className="field">
             <label>Card tag</label>
             <input value={tag} onChange={(e) => setTag(e.target.value)} />
           </div>
@@ -234,22 +247,43 @@ export function SharePage() {
             </div>
             <div className="sc-tag-big">{(tag || "PATCH").toUpperCase()}</div>
           </div>
-          <div className="sc-stats">
-            <div className="sc-stat">
-              <div className="l">Total Accounts</div>
-              <div className="v">{accounts.length}</div>
-            </div>
-            <div className="sc-stat">
-              <div className="l">Total Balance</div>
-              <div className="v">{masked ? "****" : fmtMoney(accounts.reduce((s, a) => s + Number(a.balance || 0), 0))}</div>
-            </div>
-            <div className="sc-stat">
-              <div className="l">Total Profit</div>
-              <div className="v profit" style={{ color: profit >= 0 ? "#4ADE80" : "#F87171" }}>
-                {fmtMoney(profit)}
+          {layout === "profit" ? (
+            <div className="sc-stats-profit">
+              <div className="sc-profit-hero">
+                <div className="l">Total Profit</div>
+                <div className="v" style={{ color: profit >= 0 ? "#4ADE80" : "#F87171" }}>
+                  {fmtMoney(profit)}
+                </div>
+              </div>
+              <div className="sc-stats-secondary">
+                <div className="sc-stat">
+                  <div className="l">Total Accounts</div>
+                  <div className="v">{accounts.length}</div>
+                </div>
+                <div className="sc-stat">
+                  <div className="l">Total Balance</div>
+                  <div className="v">{masked ? "****" : fmtMoney(totalBalance)}</div>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="sc-stats">
+              <div className="sc-stat">
+                <div className="l">Total Accounts</div>
+                <div className="v">{accounts.length}</div>
+              </div>
+              <div className="sc-stat">
+                <div className="l">Total Balance</div>
+                <div className="v">{masked ? "****" : fmtMoney(totalBalance)}</div>
+              </div>
+              <div className="sc-stat">
+                <div className="l">Total Profit</div>
+                <div className="v profit" style={{ color: profit >= 0 ? "#4ADE80" : "#F87171" }}>
+                  {fmtMoney(profit)}
+                </div>
+              </div>
+            </div>
+          )}
           <div className="sc-table">
             <div className="sc-table-head">All Copy Traded Accounts</div>
             <div className="sc-cols">
