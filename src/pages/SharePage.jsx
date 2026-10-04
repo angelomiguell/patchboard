@@ -12,6 +12,13 @@ import logo from "../assets/logo.png";
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
+const LAYOUTS = [
+  { value: "standard", label: "Accounts", hint: "Every account, day P&L" },
+  { value: "profit", label: "Profit", hint: "One big number" },
+  { value: "trades", label: "Trades", hint: "Latest closed trades" },
+  { value: "daily", label: "Daily", hint: "Last 7 days chart" },
+];
+
 // MP4/H.264 recording via MediaRecorder is only natively supported in some
 // browsers (Safari, newer Chrome/Edge builds) — WebM/VP9 is the universal
 // fallback. Pick the best container this browser can actually record to.
@@ -38,6 +45,8 @@ export function SharePage() {
   const [bg, setBg] = useState({ type: "preset", presetId: "default" });
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(null);
+  const [recordProgress, setRecordProgress] = useState(0);
+  const [busy, setBusy] = useState(null); // "png" | "copy" | null
   const cardRef = useRef(null);
   const videoRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -133,6 +142,8 @@ export function SharePage() {
   }
 
   async function downloadShareCard() {
+    if (busy) return;
+    setBusy("png");
     try {
       const canvas = await renderCardToCanvas();
       const link = document.createElement("a");
@@ -143,29 +154,35 @@ export function SharePage() {
     } catch (e) {
       console.error(e);
       toast("Could not render the card — try again");
+    } finally {
+      setBusy(null);
     }
   }
 
   async function copyShareCard() {
+    if (busy) return;
+    setBusy("copy");
     try {
       const canvas = await renderCardToCanvas();
-      canvas.toBlob(async (blob) => {
-        try {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          toast("Card copied — paste it anywhere");
-        } catch (e) {
-          console.error(e);
-          toast("Clipboard not available here — use Download instead");
-        }
-      });
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("empty canvas");
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        toast("Card copied — paste it anywhere");
+      } catch (e) {
+        console.error(e);
+        toast("Clipboard not available here — use Download instead");
+      }
     } catch (e) {
       console.error(e);
       toast("Could not render the card — try again");
+    } finally {
+      setBusy(null);
     }
   }
 
   async function downloadShareVideo() {
-    if (bg.type !== "video" || recording) return;
+    if (bg.type !== "video" || recording || busy) return;
     const video = videoRef.current;
     const cardEl = cardRef.current;
     if (!video || !cardEl) return;
@@ -180,7 +197,9 @@ export function SharePage() {
 
     setRecording(true);
     setRecordSeconds(seconds);
+    setRecordProgress(0);
     let raf = null;
+    let tick = null;
     try {
       // Pin the exact CSS-pixel box we're rendering so the overlay snapshot
       // below and the per-frame video draw always agree on dimensions — if
@@ -210,6 +229,14 @@ export function SharePage() {
           if (scrim) scrim.style.display = "none";
         },
       });
+
+      // Start the clip from its first frame so the export lines up with the loop.
+      try {
+        video.currentTime = 0;
+        await video.play();
+      } catch {
+        /* autoplay already running or blocked — recording still works */
+      }
 
       const outCanvas = document.createElement("canvas");
       outCanvas.width = width;
@@ -271,7 +298,13 @@ export function SharePage() {
       });
 
       recorder.start();
+      const startedAt = performance.now();
+      tick = setInterval(() => {
+        setRecordProgress(Math.min(1, (performance.now() - startedAt) / (seconds * 1000)));
+      }, 100);
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      clearInterval(tick);
+      tick = null;
       recorder.stop();
       cancelAnimationFrame(raf);
       raf = null;
@@ -283,66 +316,78 @@ export function SharePage() {
       link.download = `patchboard-pnl-card.${extension}`;
       link.href = url;
       link.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
       toast(extension === "mp4" ? "Video downloaded" : "Video downloaded as .webm — this browser can't record MP4 directly");
     } catch (e) {
       console.error(e);
       toast("Could not record the video — try again");
     } finally {
       if (raf) cancelAnimationFrame(raf);
+      if (tick) clearInterval(tick);
       setRecording(false);
+      setRecordProgress(0);
       setRecordSeconds(null);
     }
   }
 
   const activePreset = bg.type === "preset" ? bg.presetId : null;
+  const activePresetLabel = BACKGROUND_PRESETS.find((p) => p.id === activePreset)?.label;
+  const exporting = recording || busy !== null;
   const cardStyle = bg.type === "preset" ? { background: BACKGROUND_PRESETS.find((p) => p.id === bg.presetId)?.css } : undefined;
 
   return (
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Flex It</div>
           <h1 className="display">Share PnL Card</h1>
           <p>
-            A snapshot card built from your accounts, ready to drop into a chat or post. Mask account names and
-            balances if you don't want the real numbers public.
+            A snapshot of your accounts, ready to drop into a chat or post. Mask account names and balances if you
+            don't want the real numbers public.
           </p>
         </div>
       </div>
       <div className="share-layout">
         <div className="panel share-controls">
-          <div className="mask-row">
-            <div>
-              <div className="lbl">Mask accounts &amp; balances</div>
-              <div className="sub">Names show as **** and balances are hidden</div>
+          <section className="sh-sec">
+            <h2 className="sh-h">Content</h2>
+            <div className="field">
+              <label id="shLayoutLbl">Layout</label>
+              <div className="sh-layouts" role="group" aria-labelledby="shLayoutLbl">
+                {LAYOUTS.map((l) => (
+                  <button
+                    key={l.value}
+                    type="button"
+                    className={`sh-layout ${layout === l.value ? "sel" : ""}`}
+                    aria-pressed={layout === l.value}
+                    onClick={() => setLayout(l.value)}
+                  >
+                    <span className="n">{l.label}</span>
+                    <span className="d">{l.hint}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <ToggleRow
-            style={{ marginBottom: 16 }}
-            value={masked ? "on" : "off"}
-            onChange={(v) => setMasked(v === "on")}
-            options={[
-              { value: "on", label: "Masked" },
-              { value: "off", label: "Full detail" },
-            ]}
-          />
-          <div className="field">
-            <label>Layout</label>
-            <select value={layout} onChange={(e) => setLayout(e.target.value)}>
-              <option value="standard">Standard (Accounts)</option>
-              <option value="profit">Profit Spotlight</option>
-              <option value="trades">Per Trade</option>
-              <option value="daily">Daily PnL</option>
-            </select>
-          </div>
-          <div className="field">
-            <label>Card tag</label>
-            <input value={tag} onChange={(e) => setTag(e.target.value)} />
-          </div>
+            <div className="field">
+              <label id="shMaskLbl">Account names &amp; balances</label>
+              <ToggleRow
+                value={masked ? "on" : "off"}
+                onChange={(v) => setMasked(v === "on")}
+                options={[
+                  { value: "on", label: "Hidden (****)" },
+                  { value: "off", label: "Shown" },
+                ]}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="shTag">Card tag</label>
+              <input id="shTag" value={tag} maxLength={20} onChange={(e) => setTag(e.target.value)} placeholder="PATCH" />
+            </div>
+          </section>
 
-          <div className="field">
-            <label>Background</label>
+          <section className="sh-sec">
+            <h2 className="sh-h">
+              Background <span className="sh-h-sub">{bg.type === "preset" ? activePresetLabel : `Custom ${bg.type}`}</span>
+            </h2>
             <div className="bg-swatches">
               {BACKGROUND_PRESETS.map((p) => (
                 <button
@@ -351,48 +396,59 @@ export function SharePage() {
                   className={`bg-swatch ${activePreset === p.id ? "sel" : ""}`}
                   style={{ background: p.css }}
                   title={p.label}
+                  aria-label={p.label}
+                  aria-pressed={activePreset === p.id}
                   onClick={() => selectPreset(p.id)}
                 />
               ))}
             </div>
-          </div>
-          <div className="bg-upload-row">
-            <button className="btn btn-sm" type="button" onClick={() => imageInputRef.current?.click()}>
-              Add Image
-            </button>
-            <button className="btn btn-sm" type="button" onClick={() => videoInputRef.current?.click()}>
-              Add Video
-            </button>
-          </div>
-          <input ref={imageInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleImageFile} />
-          <input ref={videoInputRef} type="file" accept="video/*" style={{ display: "none" }} onChange={handleVideoFile} />
-          {(bg.type === "image" || bg.type === "video") && (
-            <div className="bg-clear-row">
-              <span>Custom {bg.type} background active</span>
-              <button type="button" onClick={clearCustomBg}>
-                Remove
+            <div className="bg-upload-row">
+              <button className={`btn btn-sm ${bg.type === "image" ? "on" : ""}`} type="button" onClick={() => imageInputRef.current?.click()}>
+                Upload image
+              </button>
+              <button className={`btn btn-sm ${bg.type === "video" ? "on" : ""}`} type="button" onClick={() => videoInputRef.current?.click()}>
+                Upload video
               </button>
             </div>
-          )}
+            <input ref={imageInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleImageFile} />
+            <input ref={videoInputRef} type="file" accept="video/*" style={{ display: "none" }} onChange={handleVideoFile} />
+            {(bg.type === "image" || bg.type === "video") ? (
+              <div className="bg-clear-row">
+                <span>Custom {bg.type} in use</span>
+                <button type="button" onClick={clearCustomBg}>
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <p className="sh-note">Images up to 8MB, videos up to 40MB.</p>
+            )}
+          </section>
 
-          <button className="btn btn-primary" style={{ width: "100%", justifyContent: "center", marginBottom: 10 }} onClick={downloadShareCard}>
-            Download PNG
-          </button>
-          <button className="btn" style={{ width: "100%", justifyContent: "center", marginBottom: bg.type === "video" ? 10 : 0 }} onClick={copyShareCard}>
-            Copy Image
-          </button>
-          {bg.type === "video" && (
-            <button className="btn" style={{ width: "100%", justifyContent: "center" }} onClick={downloadShareVideo} disabled={recording}>
-              {recording ? `Recording… ${Math.round(recordSeconds)}s` : "Save as Video"}
+          <section className="sh-sec sh-export">
+            <h2 className="sh-h">Export</h2>
+            <button className="btn btn-primary sh-wide" onClick={downloadShareCard} disabled={exporting}>
+              {busy === "png" ? "Rendering…" : "Download PNG"}
             </button>
-          )}
-          <p className="hint" style={{ marginTop: 14 }}>
-            Rendered entirely in your browser from the data in this session — nothing is uploaded anywhere.
-            {bg.type === "video" &&
-              " Video matches your clip's length (capped at 30s) and saves silent, as .mp4 where the browser supports it, otherwise .webm."}
-          </p>
+            <button className="btn sh-wide" onClick={copyShareCard} disabled={exporting}>
+              {busy === "copy" ? "Copying…" : "Copy image"}
+            </button>
+            {bg.type === "video" && (
+              <button className="btn sh-wide sh-rec" onClick={downloadShareVideo} disabled={exporting} aria-busy={recording}>
+                {recording && <span className="sh-rec-bar" style={{ transform: `scaleX(${recordProgress})` }} />}
+                <span className="sh-rec-label">
+                  {recording ? `Recording… ${Math.max(0, Math.ceil(recordSeconds * (1 - recordProgress)))}s left` : "Save as video"}
+                </span>
+              </button>
+            )}
+            <p className="hint">
+              Rendered in your browser — nothing is uploaded.
+              {bg.type === "video" &&
+                " Video follows your clip's length (max 30s), has no sound, and saves as .mp4 where supported, otherwise .webm. Keep this tab open while it records."}
+            </p>
+          </section>
         </div>
 
+        <div className="sh-preview">
         <div id="shareCardEl" ref={cardRef} style={cardStyle}>
           {bg.type === "image" && <img className="sc-bg-media" src={bg.url} alt="" />}
           {bg.type === "video" && (
@@ -447,21 +503,21 @@ export function SharePage() {
           {layout === "trades" ? (
             <div className="sc-table">
               <div className="sc-table-head">Recent Trades</div>
-              <div className="sc-cols">
+              <div className="sc-cols sc-grid">
                 <span>Symbol</span>
                 <span>Side</span>
                 <span>PnL</span>
               </div>
               <div>
                 {shownTrades.length === 0 ? (
-                  <div className="sc-row">
+                  <div className="sc-row sc-grid">
                     <div className="c1" style={{ color: "rgba(255,255,255,0.5)" }}>
                       No closed trades yet
                     </div>
                   </div>
                 ) : (
                   shownTrades.map((t) => (
-                    <div className="sc-row" key={t.id}>
+                    <div className="sc-row sc-grid" key={t.id}>
                       <div className="c1">{t.symbol}</div>
                       <div className="c2" style={{ textTransform: "uppercase" }}>
                         {t.side}
@@ -489,21 +545,21 @@ export function SharePage() {
           ) : (
             <div className="sc-table">
               <div className="sc-table-head">All Copy Traded Accounts</div>
-              <div className="sc-cols">
+              <div className="sc-cols sc-grid">
                 <span>Account</span>
                 <span>Balance</span>
                 <span>Day P&amp;L</span>
               </div>
               <div>
                 {shown.length === 0 ? (
-                  <div className="sc-row">
+                  <div className="sc-row sc-grid">
                     <div className="c1" style={{ color: "rgba(255,255,255,0.5)" }}>
                       No accounts patched in yet
                     </div>
                   </div>
                 ) : (
                   shown.map(({ a, day }) => (
-                    <div className="sc-row" key={a.id}>
+                    <div className="sc-row sc-grid" key={a.id}>
                       <div className="c1">{masked ? "****" : truncate(a.name, 16)}</div>
                       <div className="c2">{masked ? "****" : fmtMoney(a.balance)}</div>
                       <div className="c3" style={{ color: day >= 0 ? "#4ADE80" : "#F87171" }}>
@@ -541,6 +597,8 @@ export function SharePage() {
               {now.toLocaleString(undefined, { month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
             </div>
           </div>
+        </div>
+        <p className="sh-preview-note">Preview · exports at 2× resolution</p>
         </div>
       </div>
     </>
