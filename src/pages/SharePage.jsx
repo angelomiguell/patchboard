@@ -590,7 +590,8 @@ export function SharePage() {
                   <line x1="2" y1="12" x2="22" y2="12" />
                   <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                 </svg>
-                <span>{typeof window !== "undefined" ? window.location.host : "patchboard"}</span>
+                {/* <span>{typeof window !== "undefined" ? window.location.host : "patchboard"}</span> */}
+                <span>patchboard.com</span>
               </div>
             </div>
             <div className="sc-date-chip">
