@@ -377,7 +377,7 @@ export function SharePage() {
   // but does render text-shadow — so preview and export look identical.
   function pnlStyle(v) {
     const color = v >= 0 ? "#4ADE80" : "#F87171";
-    return blurProfit ? { color: "transparent", textShadow: `0 0 14px ${color}, 0 0 14px ${color}, 0 0 6px ${color}66` } : { color };
+    return blurProfit ? { color: "transparent", textShadow: `0 0 7px ${color}, 0 0 7px ${color}, 0 0 3px ${color}66` } : { color };
   }
   const cardStyle = bg.type === "preset" ? { background: BACKGROUND_PRESETS.find((p) => p.id === bg.presetId)?.css } : undefined;
 
