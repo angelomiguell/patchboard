@@ -4,7 +4,7 @@ import { useData } from "../context/DataContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { ToggleRow } from "../components/common/ToggleRow.jsx";
-import { dayPnlForAccount, totalPnl, truncate, fmtMoney, closedTradesAll, recentPnlSeries } from "../lib/calc.js";
+import { dayPnlForAccount, acctPnl, totalPnl, truncate, fmtMoney, closedTradesAll, recentPnlSeries } from "../lib/calc.js";
 import { BACKGROUND_PRESETS } from "../lib/shareBackgrounds.js";
 import { AxisLineChart } from "../components/charts/AxisLineChart.jsx";
 import logo from "../assets/logo.png";
@@ -48,6 +48,7 @@ export function SharePage() {
   const [recordProgress, setRecordProgress] = useState(0);
   const [busy, setBusy] = useState(null); // "png" | "copy" | null
   const [blurProfit, setBlurProfit] = useState(false);
+  const [showPct, setShowPct] = useState(true);
   const [full, setFull] = useState(false);
   const [fullScale, setFullScale] = useState(1);
   const cardRef = useRef(null);
@@ -67,6 +68,17 @@ export function SharePage() {
   const shownTrades = recentClosedTrades.slice(0, 8);
   const restTrades = recentClosedTrades.length - shownTrades.length;
   const dailySeries = recentPnlSeries(trades);
+  // Percentages are return on each account's starting balance, i.e. the
+  // current balance minus the P&L earned so far (balances are updated as
+  // trades close).
+  const startBalance = (a) => Number(a.balance || 0) - acctPnl(trades, a.id);
+  const accountsById = Object.fromEntries(accounts.map((a) => [a.id, a]));
+  const totalStart = accounts.reduce((sum, a) => sum + startBalance(a), 0);
+  function pct(value, base) {
+    if (!base || base <= 0) return null;
+    const p = (value / base) * 100;
+    return (p >= 0 ? "+" : "-") + Math.abs(p).toFixed(2) + "%";
+  }
   const now = new Date();
   const userInitial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
 
@@ -424,6 +436,18 @@ export function SharePage() {
               />
             </div>
             <div className="field">
+              <label id="shPctLbl">Percentage</label>
+              <ToggleRow
+                value={showPct ? "on" : "off"}
+                onChange={(v) => setShowPct(v === "on")}
+                options={[
+                  { value: "on", label: "Show %" },
+                  { value: "off", label: "Hide %" },
+                ]}
+              />
+              <p className="sh-note" style={{ marginTop: 6 }}>Return on starting balance. With balances hidden, % plus profit can reveal them.</p>
+            </div>
+            <div className="field">
               <label htmlFor="shTag">Card tag</label>
               <input id="shTag" value={tag} maxLength={20} onChange={(e) => setTag(e.target.value)} placeholder="PATCH" />
             </div>
@@ -521,6 +545,11 @@ export function SharePage() {
                 <div className="v" style={pnlStyle(profit)}>
                   {fmtMoney(profit)}
                 </div>
+                {showPct && pct(profit, totalStart) && (
+                  <div className="pct" style={pnlStyle(profit)}>
+                    {pct(profit, totalStart)}
+                  </div>
+                )}
               </div>
               <div className="sc-stats-secondary">
                 <div className="sc-stat">
@@ -548,6 +577,11 @@ export function SharePage() {
                 <div className="v profit" style={pnlStyle(profit)}>
                   {fmtMoney(profit)}
                 </div>
+                {showPct && pct(profit, totalStart) && (
+                  <div className="pct" style={pnlStyle(profit)}>
+                    {pct(profit, totalStart)}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -575,6 +609,9 @@ export function SharePage() {
                       </div>
                       <div className="c3" style={pnlStyle(t.pnl)}>
                         {fmtMoney(t.pnl)}
+                        {showPct && accountsById[t.accountId] && pct(t.pnl, startBalance(accountsById[t.accountId])) && (
+                          <span className="pct">{pct(t.pnl, startBalance(accountsById[t.accountId]))}</span>
+                        )}
                       </div>
                     </div>
                   ))
@@ -615,6 +652,7 @@ export function SharePage() {
                       <div className="c2">{masked ? "****" : fmtMoney(a.balance)}</div>
                       <div className="c3" style={pnlStyle(day)}>
                         {fmtMoney(day)}
+                        {showPct && pct(day, startBalance(a)) && <span className="pct">{pct(day, startBalance(a))}</span>}
                       </div>
                     </div>
                   ))
