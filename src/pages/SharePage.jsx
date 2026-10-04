@@ -47,6 +47,9 @@ export function SharePage() {
   const [recordSeconds, setRecordSeconds] = useState(null);
   const [recordProgress, setRecordProgress] = useState(0);
   const [busy, setBusy] = useState(null); // "png" | "copy" | null
+  const [blurProfit, setBlurProfit] = useState(false);
+  const [full, setFull] = useState(false);
+  const [fullScale, setFullScale] = useState(1);
   const cardRef = useRef(null);
   const videoRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -72,6 +75,29 @@ export function SharePage() {
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!full) return;
+    function fit() {
+      const el = cardRef.current;
+      if (!el) return;
+      const s = Math.min((window.innerWidth * 0.94) / el.offsetWidth, (window.innerHeight * 0.88) / el.offsetHeight);
+      setFullScale(Math.max(0.3, s));
+    }
+    function onKey(e) {
+      if (e.key === "Escape") setFull(false);
+    }
+    fit();
+    window.addEventListener("resize", fit);
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [full, layout, bg]);
 
   function setCustomBg(type, url) {
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
@@ -333,6 +359,14 @@ export function SharePage() {
   const activePreset = bg.type === "preset" ? bg.presetId : null;
   const activePresetLabel = BACKGROUND_PRESETS.find((p) => p.id === activePreset)?.label;
   const exporting = recording || busy !== null;
+
+  // Blurred figures use a transparent fill + text-shadow instead of CSS
+  // `filter: blur`, because html2canvas (PNG/video export) ignores `filter`
+  // but does render text-shadow — so preview and export look identical.
+  function pnlStyle(v) {
+    const color = v >= 0 ? "#4ADE80" : "#F87171";
+    return blurProfit ? { color: "transparent", textShadow: `0 0 9px ${color}, 0 0 3px ${color}` } : { color };
+  }
   const cardStyle = bg.type === "preset" ? { background: BACKGROUND_PRESETS.find((p) => p.id === bg.presetId)?.css } : undefined;
 
   return (
@@ -375,6 +409,17 @@ export function SharePage() {
                 options={[
                   { value: "on", label: "Hidden (****)" },
                   { value: "off", label: "Shown" },
+                ]}
+              />
+            </div>
+            <div className="field">
+              <label id="shBlurLbl">Profit figures</label>
+              <ToggleRow
+                value={blurProfit ? "blur" : "clear"}
+                onChange={(v) => setBlurProfit(v === "blur")}
+                options={[
+                  { value: "clear", label: "Clear" },
+                  { value: "blur", label: "Blurred" },
                 ]}
               />
             </div>
@@ -448,7 +493,13 @@ export function SharePage() {
           </section>
         </div>
 
-        <div className="sh-preview">
+        <div className={`sh-preview ${full ? "full" : ""}`} onClick={full ? () => setFull(false) : undefined}>
+        {full && (
+          <button type="button" className="sh-full-close" onClick={() => setFull(false)} aria-label="Close fullscreen preview">
+            Close · Esc
+          </button>
+        )}
+        <div className="sh-stage" style={full ? { transform: `scale(${fullScale})` } : undefined} onClick={full ? (e) => e.stopPropagation() : undefined}>
         <div id="shareCardEl" ref={cardRef} style={cardStyle}>
           {bg.type === "image" && <img className="sc-bg-media" src={bg.url} alt="" />}
           {bg.type === "video" && (
@@ -467,7 +518,7 @@ export function SharePage() {
             <div className="sc-stats-profit">
               <div className="sc-profit-hero">
                 <div className="l">Total Profit</div>
-                <div className="v" style={{ color: profit >= 0 ? "#4ADE80" : "#F87171" }}>
+                <div className="v" style={pnlStyle(profit)}>
                   {fmtMoney(profit)}
                 </div>
               </div>
@@ -494,7 +545,7 @@ export function SharePage() {
               </div>
               <div className="sc-stat">
                 <div className="l">Total Profit</div>
-                <div className="v profit" style={{ color: profit >= 0 ? "#4ADE80" : "#F87171" }}>
+                <div className="v profit" style={pnlStyle(profit)}>
                   {fmtMoney(profit)}
                 </div>
               </div>
@@ -522,7 +573,7 @@ export function SharePage() {
                       <div className="c2" style={{ textTransform: "uppercase" }}>
                         {t.side}
                       </div>
-                      <div className="c3" style={{ color: t.pnl >= 0 ? "#4ADE80" : "#F87171" }}>
+                      <div className="c3" style={pnlStyle(t.pnl)}>
                         {fmtMoney(t.pnl)}
                       </div>
                     </div>
@@ -562,7 +613,7 @@ export function SharePage() {
                     <div className="sc-row sc-grid" key={a.id}>
                       <div className="c1">{masked ? "****" : truncate(a.name, 16)}</div>
                       <div className="c2">{masked ? "****" : fmtMoney(a.balance)}</div>
-                      <div className="c3" style={{ color: day >= 0 ? "#4ADE80" : "#F87171" }}>
+                      <div className="c3" style={pnlStyle(day)}>
                         {fmtMoney(day)}
                       </div>
                     </div>
@@ -599,7 +650,15 @@ export function SharePage() {
             </div>
           </div>
         </div>
-        <p className="sh-preview-note">Preview · exports at 2× resolution</p>
+        </div>
+        {!full && (
+          <div className="sh-preview-bar">
+            <p className="sh-preview-note">Preview · exports at 2× resolution</p>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setFull(true)}>
+              Fullscreen
+            </button>
+          </div>
+        )}
         </div>
       </div>
     </>

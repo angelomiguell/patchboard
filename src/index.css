@@ -445,6 +445,12 @@
   .sh-preview{position:sticky; top:20px; width:100%; display:flex; flex-direction:column; align-items:center; gap:12px; min-width:0;}
   @media (max-width:880px){.sh-preview{position:static;}}
   .sh-preview-note{font-size:11px; color:var(--text-dimmer);}
+  .sh-stage{width:100%; max-width:640px;}
+  .sh-preview-bar{display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; max-width:640px;}
+  .sh-preview.full{position:fixed; inset:0; z-index:1000; max-width:none; justify-content:center; background:rgba(5,6,10,0.92); cursor:zoom-out; animation:fadein .2s ease;}
+  .sh-preview.full .sh-stage{width:640px; max-width:none; flex:none; cursor:default; transform-origin:center;}
+  .sh-full-close{position:absolute; top:16px; right:16px; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--panel-2); color:var(--text); font-size:12px; font-weight:600; cursor:pointer;}
+  .sh-full-close:hover{border-color:var(--brass); color:var(--brass);}
 
   #shareCardEl{
     width:100%; max-width:640px; border-radius:20px; padding:32px;
