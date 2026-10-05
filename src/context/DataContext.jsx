@@ -141,7 +141,7 @@ export function DataProvider({ children }) {
     toast(`Routed ${symbol} to ${newTrades.length} account${newTrades.length !== 1 ? "s" : ""}`);
   }
 
-  function fireResult({ masterId, symbol, side, pnl, note }) {
+  function fireResult({ masterId, symbol, side, pnl, note, qty, entryPrice, exitPrice }) {
     const master = accounts.find((a) => a.id === masterId);
     if (!master) {
       toast("Add an account before logging a result");
@@ -158,11 +158,16 @@ export function DataProvider({ children }) {
     const touchedAccountIds = [];
     let nextAccounts = accounts;
 
+    const hasQty = Number.isFinite(qty) && qty > 0;
+    const hasEntry = Number.isFinite(entryPrice) && entryPrice > 0;
+    const hasExit = Number.isFinite(exitPrice) && exitPrice > 0;
+
     function logFor(acct, resultPnl) {
       const rounded = Math.round(resultPnl * 100) / 100;
       newTrades.push({
         id: uid(), ticket: nextTicket([...trades, ...newTrades]), groupId, accountId: acct.id, symbol: sym,
-        side, qty: null, entryPrice: null, exitPrice: null, pnl: rounded, status: "closed", note,
+        side, qty: hasQty ? Math.round(qty * (acct.id === master.id ? 1 : acct.multiplier) * 100) / 100 : null,
+        entryPrice: hasEntry ? entryPrice : null, exitPrice: hasExit ? exitPrice : null, pnl: rounded, status: "closed", note,
         openedAt: now, closedAt: now, isMaster: acct.id === master.id, manual: true,
       });
       nextAccounts = nextAccounts.map((a) =>

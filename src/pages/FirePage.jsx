@@ -13,6 +13,9 @@ export function FirePage() {
   const [qty, setQty] = useState("");
   const [price, setPrice] = useState("");
   const [resultPnl, setResultPnl] = useState("");
+  const [resQty, setResQty] = useState("");
+  const [resEntry, setResEntry] = useState("");
+  const [resExit, setResExit] = useState("");
   const [note, setNote] = useState("");
 
   const master = accounts.find((a) => a.id === masterId) || accounts.find((a) => a.role === "master") || accounts[0] || null;
@@ -20,8 +23,13 @@ export function FirePage() {
 
   function submit() {
     if (mode === "result") {
-      fireResult({ masterId: master?.id, symbol: symbol.trim().toUpperCase(), side, pnl: parseFloat(resultPnl), note: note.trim() });
+      fireResult({ masterId: master?.id, symbol: symbol.trim().toUpperCase(), side, pnl: parseFloat(resultPnl), note: note.trim(),
+        qty: parseFloat(resQty), entryPrice: parseFloat(resEntry), exitPrice: parseFloat(resExit),
+      });
       setResultPnl("");
+      setResQty("");
+      setResEntry("");
+      setResExit("");
       setNote("");
       return;
     }
@@ -108,8 +116,26 @@ export function FirePage() {
               <input type="number" step="0.01" value={resultPnl} onChange={(e) => setResultPnl(e.target.value)} placeholder="e.g. 250 or -120" />
               <p className="hint" style={{ marginTop: 8 }}>
                 Logged as an already-closed trade. Every active follower gets this same result scaled by its
-                multiplier, and balances update immediately — no entry/exit prices needed.
+                multiplier, and balances update immediately.
               </p>
+              <div className="field-row" style={{ marginTop: 14 }}>
+                <div className="field">
+                  <label>Contracts (optional)</label>
+                  <input type="number" step="0.01" value={resQty} onChange={(e) => setResQty(e.target.value)} placeholder="1" />
+                </div>
+                <div className="field" />
+              </div>
+              <div className="field-row">
+                <div className="field">
+                  <label>Entry price (optional)</label>
+                  <input type="number" step="0.00001" value={resEntry} onChange={(e) => setResEntry(e.target.value)} placeholder="0.00" />
+                </div>
+                <div className="field">
+                  <label>Exit price (optional)</label>
+                  <input type="number" step="0.00001" value={resExit} onChange={(e) => setResExit(e.target.value)} placeholder="0.00" />
+                </div>
+              </div>
+              <p className="hint" style={{ marginTop: 0 }}>Shown on the Position layout of your Share PnL card.</p>
             </div>
           )}
           <div className="field">

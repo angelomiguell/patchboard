@@ -7,7 +7,7 @@ import { ToggleRow } from "../components/common/ToggleRow.jsx";
 import { dayPnlForAccount, acctPnl, totalPnl, truncate, fmtMoney, closedTradesAll, recentPnlSeries } from "../lib/calc.js";
 import { BACKGROUND_PRESETS } from "../lib/shareBackgrounds.js";
 import { AxisLineChart } from "../components/charts/AxisLineChart.jsx";
-import logo from "../assets/logo.png";
+import logo from "../assets/logo-transparent.png";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
@@ -76,6 +76,12 @@ export function SharePage() {
   const shownTrades = recentClosedTrades.slice(0, 8);
   const restTrades = recentClosedTrades.length - shownTrades.length;
   const dailySeries = recentPnlSeries(trades);
+  // Contracts traded: the leader's closed trades (followers mirror them, so
+  // counting every account would multiply the same position).
+  const closedAll = closedTradesAll(trades).filter((t) => Number.isFinite(Number(t.qty)));
+  const leaderClosed = closedAll.filter((t) => t.isMaster);
+  const totalContracts = (leaderClosed.length ? leaderClosed : closedAll).reduce((n, t) => n + Number(t.qty), 0);
+  const contractsText = Number(totalContracts.toFixed(2)).toLocaleString();
   const posTrade = recentClosedTrades.find((t) => t.id === posTradeId) || recentClosedTrades[0] || null;
   const posAcct = posTrade ? accounts.find((a) => a.id === posTrade.accountId) : null;
   const posPnlText = posTrade ? (posTrade.pnl >= 0 ? "+" : "-") + fmtPrice(Math.abs(posTrade.pnl)) : "+0.00";
@@ -639,6 +645,10 @@ export function SharePage() {
               </div>
               <div className="sc-stats-secondary">
                 <div className="sc-stat">
+                  <div className="l">Contracts Traded</div>
+                  <div className="v">{contractsText}</div>
+                </div>
+                <div className="sc-stat">
                   <div className="l">Total Accounts</div>
                   <div className="v">{accounts.length}</div>
                 </div>
@@ -650,6 +660,10 @@ export function SharePage() {
             </div>
           ) : (
             <div className="sc-stats">
+              <div className="sc-stat">
+                <div className="l">Contracts Traded</div>
+                <div className="v">{contractsText}</div>
+              </div>
               <div className="sc-stat">
                 <div className="l">Total Accounts</div>
                 <div className="v">{accounts.length}</div>

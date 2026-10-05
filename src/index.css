@@ -472,21 +472,24 @@
   .sc-bg-scrim{position:absolute; inset:0; z-index:1; background:linear-gradient(180deg, rgba(5,8,20,0.45), rgba(5,8,20,0.68));}
   .sc-head{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; position:relative; z-index:2;}
   .sc-brand{display:flex; align-items:center; gap:10px;}
-  .sc-brand-mark{width:34px; height:34px; border-radius:9px; background:rgba(255,255,255,0.14); display:flex; align-items:center; justify-content:center; overflow:hidden;}
+  .sc-brand-mark{width:44px; height:44px; background:none; display:flex; align-items:center; justify-content:center; overflow:hidden;}
   .sc-brand-mark svg{width:19px; height:19px;}
-  .sc-brand-mark img{width:100%; height:100%; object-fit:cover;}
+  .sc-brand-mark img{width:100%; height:100%; object-fit:contain;}
   .sc-brand-name{font-size:20px; font-weight:800; color:#fff; letter-spacing:-0.01em;}
   .sc-tag-big{font-size:23px; overflow-wrap:anywhere; font-weight:500; color:#fff; letter-spacing:-0.02em; line-height:1; text-align:right; max-width:60%;}
-  .sc-stats{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:18px; position:relative; z-index:2;}
+  .sc-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:18px; position:relative; z-index:2;}
   .sc-stat{background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:14px 16px; text-align:center;}
   .sc-stat .l{font-size:11px; color:rgba(255,255,255,0.72); margin-bottom:8px;}
   .sc-stat .v{font-size:22px; font-weight:800; color:#fff; font-variant-numeric:tabular-nums;}
   .sc-stat .v.profit{color:#4ADE80;}
+  .sc-stats .sc-stat{padding:14px 8px;}
+  .sc-stats .sc-stat .v{font-size:17px; white-space:nowrap;}
+  .sc-stats-secondary .sc-stat .v{font-size:18px; white-space:nowrap;}
   .sc-stats-profit{display:flex; flex-direction:column; gap:12px; margin-bottom:18px; position:relative; z-index:2;}
   .sc-profit-hero{background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12); border-radius:16px; padding:24px 20px; text-align:center;}
   .sc-profit-hero .l{font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:rgba(255,255,255,0.75); margin-bottom:10px;}
   .sc-profit-hero .v{font-size:52px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-0.02em;}
-  .sc-stats-secondary{display:grid; grid-template-columns:repeat(2,1fr); gap:12px;}
+  .sc-stats-secondary{display:grid; grid-template-columns:repeat(3,1fr); gap:12px;}
   .sc-table{background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:12px; overflow:hidden; position:relative; z-index:2;}
   .sc-table-head{font-size:15px; font-weight:700; color:#fff; padding:14px 16px 10px 16px; text-align:center;}
   .sc-daily-chart-wrap{padding:6px 16px 18px 16px;}
