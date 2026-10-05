@@ -416,6 +416,7 @@
   .share-controls .field:last-child{margin-bottom:0;}
   .share-controls .toggle-opt{transition:border-color .15s, color .15s, background .15s;}
   .sh-layouts{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .sh-layouts .sh-layout:last-child:nth-child(odd){grid-column:1 / -1;}
   .sh-layout{display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel-2); color:var(--text-dim); transition:border-color .15s, background .15s, color .15s;}
   .sh-layout .n{font-size:13px; font-weight:600; color:var(--text);}
   .sh-layout .d{font-size:11px; line-height:1.35; color:var(--text-dimmer);}
@@ -607,4 +608,33 @@
     main{padding:20px;}
     .grid-stats{grid-template-columns:repeat(2,1fr);}
     .field-row{grid-template-columns:1fr;}
+  }
+
+  /* ---------- share card: Position layout ---------- */
+  #shareCardEl.pos{aspect-ratio:1.55/1; padding:30px 34px; display:flex; flex-direction:column;}
+  .sc-pos{position:relative; z-index:2; flex:1; display:flex; flex-direction:column; min-height:0;}
+  .sc-pos-top{display:flex; justify-content:space-between; align-items:center;}
+  .sc-pos-tag{font-size:12px; font-weight:500; letter-spacing:0.14em; color:rgba(255,255,255,0.78); text-align:right; max-width:55%; overflow-wrap:anywhere;}
+  .sc-pos-main{margin-top:auto; margin-bottom:auto; padding:14px 0;}
+  .sc-pos-sym{font-size:26px; font-weight:700; color:#fff; letter-spacing:-0.01em;}
+  .sc-pos-meta{display:flex; align-items:center; gap:10px; margin-top:10px; font-size:13px; color:rgba(255,255,255,0.8);}
+  .sc-pos-side{padding:5px 12px; border-radius:6px; font-size:11px; font-weight:800; letter-spacing:0.04em; color:#fff; background:rgba(255,255,255,0.16);}
+  .sc-pos-side.long{color:#4ADE80;}
+  .sc-pos-side.short{color:#F87171;}
+  .sc-pos-acct{color:rgba(255,255,255,0.65);}
+  .sc-pos-pnl{font-size:68px; font-weight:800; line-height:1.02; letter-spacing:-0.025em; margin-top:14px; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .sc-pos-cur{display:flex; align-items:center; gap:12px; margin-top:6px; font-size:16px; color:rgba(255,255,255,0.8);}
+  .sc-pos-pct{font-size:15px; font-weight:700; font-variant-numeric:tabular-nums;}
+  .sc-pos-prices{display:flex; gap:48px; padding-bottom:16px; border-bottom:1px solid rgba(255,255,255,0.18);}
+  .sc-pos-prices .l{font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:rgba(255,255,255,0.7); margin-bottom:5px;}
+  .sc-pos-prices .v{font-size:20px; font-weight:500; color:#fff; font-variant-numeric:tabular-nums;}
+  .sc-pos-foot{display:flex; justify-content:space-between; align-items:center; padding-top:14px;}
+  .sc-pos-foot .sc-user-chip{background:none; border:none; padding:0; gap:10px;}
+  .sc-pos-foot .sc-user-avatar{width:34px; height:34px; border-radius:9px;}
+  .sc-pos-date{font-size:11px; color:rgba(255,255,255,0.7); margin-top:1px;}
+  .sc-pos-site{font-size:11px; color:rgba(255,255,255,0.72);}
+  @media (max-width:520px){
+    #shareCardEl.pos{padding:20px;}
+    .sc-pos-pnl{font-size:44px;}
+    .sc-pos-prices{gap:28px;}
   }

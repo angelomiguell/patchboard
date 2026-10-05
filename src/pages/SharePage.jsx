@@ -17,7 +17,14 @@ const LAYOUTS = [
   { value: "profit", label: "Profit", hint: "One big number" },
   { value: "trades", label: "Trades", hint: "Latest closed trades" },
   { value: "daily", label: "Daily", hint: "Last 7 days chart" },
+  { value: "position", label: "Position", hint: "One trade, big PnL" },
 ];
+
+function fmtPrice(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return "—";
+  return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 // MP4/H.264 recording via MediaRecorder is only natively supported in some
 // browsers (Safari, newer Chrome/Edge builds) — WebM/VP9 is the universal
@@ -49,6 +56,7 @@ export function SharePage() {
   const [busy, setBusy] = useState(null); // "png" | "copy" | null
   const [blurProfit, setBlurProfit] = useState(false);
   const [showPct, setShowPct] = useState(true);
+  const [posTradeId, setPosTradeId] = useState("latest");
   const [full, setFull] = useState(false);
   const [fullScale, setFullScale] = useState(1);
   const cardRef = useRef(null);
@@ -68,6 +76,9 @@ export function SharePage() {
   const shownTrades = recentClosedTrades.slice(0, 8);
   const restTrades = recentClosedTrades.length - shownTrades.length;
   const dailySeries = recentPnlSeries(trades);
+  const posTrade = recentClosedTrades.find((t) => t.id === posTradeId) || recentClosedTrades[0] || null;
+  const posAcct = posTrade ? accounts.find((a) => a.id === posTrade.accountId) : null;
+  const posPnlText = posTrade ? (posTrade.pnl >= 0 ? "+" : "-") + fmtPrice(Math.abs(posTrade.pnl)) : "+0.00";
   // Percentages are return on each account's starting balance, i.e. the
   // current balance minus the P&L earned so far (balances are updated as
   // trades close).
@@ -413,6 +424,20 @@ export function SharePage() {
                 ))}
               </div>
             </div>
+            {layout === "position" && (
+              <div className="field">
+                <label htmlFor="shPosTrade">Trade</label>
+                <select id="shPosTrade" value={posTrade ? posTrade.id : ""} onChange={(e) => setPosTradeId(e.target.value)} disabled={recentClosedTrades.length === 0}>
+                  {recentClosedTrades.length === 0 && <option value="">No closed trades yet</option>}
+                  {recentClosedTrades.slice(0, 30).map((t, i) => (
+                    <option key={t.id} value={t.id}>
+                      {i === 0 ? "Latest · " : ""}
+                      {t.symbol} {t.side === "buy" ? "Long" : "Short"} · {fmtMoney(t.pnl)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="field">
               <label id="shMaskLbl">Account names &amp; balances</label>
               <ToggleRow
@@ -524,12 +549,73 @@ export function SharePage() {
           </button>
         )}
         <div className="sh-stage" style={full ? { transform: `scale(${fullScale})` } : undefined} onClick={full ? (e) => e.stopPropagation() : undefined}>
-        <div id="shareCardEl" ref={cardRef} style={cardStyle}>
+        <div id="shareCardEl" ref={cardRef} className={layout === "position" ? "pos" : undefined} style={cardStyle}>
           {bg.type === "image" && <img className="sc-bg-media" src={bg.url} alt="" />}
           {bg.type === "video" && (
             <video ref={videoRef} id="shareBgVideo" className="sc-bg-media" src={bg.url} autoPlay loop muted playsInline />
           )}
           {(bg.type === "image" || bg.type === "video") && <div className="sc-bg-scrim" />}
+          {layout === "position" ? (
+            <div className="sc-pos">
+              <div className="sc-pos-top">
+                <div className="sc-brand">
+                  <div className="sc-brand-mark">
+                    <img src={logo} alt="Patchboard logo" />
+                  </div>
+                  <div className="sc-brand-name">Patchboard</div>
+                </div>
+                <div className="sc-pos-tag">{(tag || "PATCH").toUpperCase()}</div>
+              </div>
+              <div className="sc-pos-main">
+                <div className="sc-pos-sym">{posTrade ? posTrade.symbol : "No closed trades"}</div>
+                {posTrade && (
+                  <div className="sc-pos-meta">
+                    <span className={`sc-pos-side ${posTrade.side === "buy" ? "long" : "short"}`}>{posTrade.side === "buy" ? "LONG" : "SHORT"}</span>
+                    <span>
+                      {posTrade.qty} contract{Number(posTrade.qty) !== 1 ? "s" : ""}
+                    </span>
+                    {posAcct && !masked && <span className="sc-pos-acct">· {truncate(posAcct.name, 18)}</span>}
+                  </div>
+                )}
+                <div className="sc-pos-pnl" style={pnlStyle(posTrade ? posTrade.pnl : 0)}>
+                  {posPnlText}
+                </div>
+                <div className="sc-pos-cur">
+                  USD
+                  {showPct && posAcct && posTrade && pct(posTrade.pnl, startBalance(posAcct)) && (
+                    <span className="sc-pos-pct" style={pnlStyle(posTrade.pnl)}>
+                      {pct(posTrade.pnl, startBalance(posAcct))}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="sc-pos-prices">
+                <div>
+                  <div className="l">Entry price</div>
+                  <div className="v">{posTrade ? fmtPrice(posTrade.entryPrice) : "—"}</div>
+                </div>
+                <div>
+                  <div className="l">Exit price</div>
+                  <div className="v">{posTrade ? fmtPrice(posTrade.exitPrice) : "—"}</div>
+                </div>
+              </div>
+              <div className="sc-pos-foot">
+                <div className="sc-user-chip">
+                  <div className="sc-user-avatar" style={user?.picture ? { backgroundImage: `url(${user.picture})` } : undefined}>
+                    {!user?.picture && userInitial}
+                  </div>
+                  <div>
+                    <span className="sc-user-name">@{user?.name || "trader"}</span>
+                    <div className="sc-pos-date">
+                      {(posTrade?.closedAt ? new Date(posTrade.closedAt) : now).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                    </div>
+                  </div>
+                </div>
+                <div className="sc-pos-site">patchboard.com</div>
+              </div>
+            </div>
+          ) : (
+            <>
           <div className="sc-head">
             <div className="sc-brand">
               <div className="sc-brand-mark">
@@ -687,6 +773,8 @@ export function SharePage() {
               {now.toLocaleString(undefined, { month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
             </div>
           </div>
+            </>
+          )}
         </div>
         </div>
         {!full && (
